@@ -33,13 +33,13 @@
   <polyline points="424.5,117 431,122 424.5,127" fill="none" stroke="#212427" stroke-width="1.5" stroke-linejoin="miter"/>
 
   <circle cx="474" cy="122" r="14" fill="#29BA74"/>
-  <text x="474" y="126.5" font-size="13" font-weight="700" text-anchor="middle" fill="#FFFFFF">3</text>
+  <text x="474" y="126.5" font-size="13" font-weight="700" text-anchor="middle" fill="#0E3E1B">3</text>
   <text x="498" y="126.5" font-size="13" font-weight="700" fill="#212427">Line-wrap tie-break</text>
   <line x1="659" y1="122" x2="693" y2="122" stroke="#212427" stroke-width="1.5"/>
   <polyline points="686.5,117 693,122 686.5,127" fill="none" stroke="#212427" stroke-width="1.5" stroke-linejoin="miter"/>
 
   <circle cx="740" cy="122" r="14" fill="#29BA74"/>
-  <text x="740" y="126.5" font-size="13" font-weight="700" text-anchor="middle" fill="#FFFFFF">4</text>
+  <text x="740" y="126.5" font-size="13" font-weight="700" text-anchor="middle" fill="#0E3E1B">4</text>
   <text x="764" y="126.5" font-size="13" font-weight="700" fill="#212427">Admit or hold</text>
 
   <!-- Policy comparison -->
@@ -94,7 +94,7 @@
   <text x="864" y="305" font-size="12" text-anchor="end" fill="#575757">100%</text>
 
   <!-- Source notes -->
-  <text x="36" y="335" font-size="12" fill="#575757">Measured 2026-11-27 on quotations taken as stored. Percent changes are relative to blanket OCR.</text>
+  <text x="36" y="335" font-size="12" fill="#575757">Measured on 4,549 sentences from 11 scientific PDFs. Percent changes are relative to blanket OCR.</text>
   <text x="36" y="352" font-size="12" fill="#575757">OCR calls = sentences needing a second reading. Defects = 48 known or seeded defects in a separate 84-item benchmark.</text>
 
   <!-- Right rail: live workbench callout -->

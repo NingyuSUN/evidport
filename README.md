@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/hero-banner.svg" width="100%" alt="EvidPort: exact paper provenance so AI agents stop misreading PDFs. A web-tool agent reached only the abstract for 6 of 10 papers; EvidPort has no silent abstract fallback by design, its position-quoted gate held back 57% fewer sentences than blanket OCR, and all gates held 48 of 48 known or seeded defects.">
+  <img src="docs/assets/hero-banner.svg" width="100%" alt="EvidPort: exact PDF provenance and an OCR gate cut human review by 57%. Every AI quote is tied to its source PDF page region. A web-tool agent reached only the abstract for 6 of 10 papers; EvidPort has no silent abstract fallback by design, its position-quoted gate held back 57% fewer sentences for a person than blanket OCR (27.7% to 11.9%), and all gates held 48 of 48 known or seeded defects.">
 </p>
 
 <p align="center">
@@ -46,11 +46,10 @@ fewer sentences for a person than blanket OCR and still held all 48 known or see
 | **Hybrid hazard-first** · `hybrid_hazard_first` | **86.19%** | **13.81%** | 753 (16.55%) | 48/48 |
 | **Position-quoted** · `prefer_sentence_positions` | **88.09%** | **11.91%** | 0 | 48/48 |
 
-Measured on 2026-11-27 over 4,549 body sentences of eight or more words from 11 scientific PDFs,
-quoted as stored. Defects are 48 known or seeded text-layer defects in a separate 84-item
-benchmark. These are engineering measurements of transcription screening on a small sample, not
-scientific validation. Intervals, method and caveats:
-[OCR hazard gates](docs/OCR_HAZARD_GATE.md) · [Limitations](docs/LIMITATIONS.md).
+Across 4,549 body sentences from 11 scientific PDFs, quoted as stored. Defects are 48 known or
+seeded text-layer defects in a separate 84-item benchmark. These are engineering measurements of
+transcription screening on a small sample, not scientific validation. Intervals, method and
+caveats: [OCR hazard gates](docs/OCR_HAZARD_GATE.md) · [Limitations](docs/LIMITATIONS.md).
 
 ## 30-Second Quickstart
 
