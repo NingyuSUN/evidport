@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "project_id": "workbench-local-library",
+  "store": "../.workbench/library",
+  "queue": "../.workbench/queue",
+  "inbox": "../.workbench/inbox",
+  "runs": "../.workbench/runs",
+  "verification": {"admission": "hybrid_hazard_first"},
+  "papers": [{"metadata": {"doi": "10.5555/workbench.synthetic.0241", "title": "Germline variation and retinal thinning in a family cohort", "role": "paper"}}]
+}

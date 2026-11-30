@@ -1,5 +1,23 @@
 # EvidPort — project index
 
+## Interactive provenance workbench and static demo — 2026-11-30 (Asia/Tokyo)
+
+Objective: keep the library, its inspector and the static demo in one repository, so that the
+demo is always produced by the `evidport` in the same checkout. Work is on the local branch
+`feat/consolidate-workbench`; see Git for whether it has been committed or published.
+
+| Field | Scope and evidence |
+|---|---|
+| Source | The separately developed `evidport-workbench` repository at its single commit `69ca888`. Its `backend/`, `frontend/`, `scripts/export_static_demo.py`, `examples/`, `README.md` and MIT `LICENSE` were copied to `workbench/`. The 33 copied files matched the source by SHA-256 before any edit. Its `pyproject.toml`, workflow, `requirements-engines.txt`, installed packages and build output were not copied, and the source repository was not modified. |
+| What it adds | A FastAPI service and React inspector that show a claim, its passage and bounding box, the admission decision under the four gate modes of the [OCR hazard gate guide](docs/OCR_HAZARD_GATE.md), the BioAI Evidence Validator findings and the BEV027 verdict. The static demo replays 48 recorded evaluations without a backend. See the [workbench guide](workbench/README.md) and the [README](README.md#interactive-provenance-workbench). |
+| Changes for this layout | The exporter and the setup dialog now write MCP configurations for an EvidPort checkout: interpreter in the root `.venv`, project file and backend under `workbench/`. One Vitest assertion follows the new paths. `workbench/requirements.txt` replaces the engine pin file: EvidPort comes from the checkout, the validator stays pinned at `7ad6a2a79106d5da167716f9a25e20133d09ed5a`, LinkML at 1.12.1. `workbench/ruff.toml` keeps the workbench rule selection, and the root `pyproject.toml` gains a strict `[tool.mypy]` section scoped to `workbench/backend/src`. The backend runs from the checkout through `PYTHONPATH` or `--app-dir` and is no longer an installable distribution. The remaining backend and frontend sources are unchanged. |
+| Demo bundle | Before any edit, the copied exporter run against this checkout reproduced the source `demo-bundle.json` byte for byte (SHA-256 `e6aec683…`). After the path change, the `mcp` section differs and the `cards`, `cases` and `health` sections are identical to the source bundle: 48 cards from three cases, two presets, four admission modes and both semantic-check settings. The checked-in bundle is `4d3c930b…`. |
+| Packaging and ignores | `MANIFEST.in` prunes `workbench`. A local `uv build` gave a wheel holding only `evidport` and `evidence_database` and a source archive with no `workbench`, `frontend` or `node_modules` entry. `.gitignore` covers `workbench/frontend/node_modules/`, `workbench/frontend/dist/`, `*.tsbuildinfo`, `.workbench/` and `.mypy_cache/`. |
+| Workflows | [Workbench checks](.github/workflows/workbench-ci.yml) lints, type-checks and tests the backend, regenerates the bundle and fails on any difference from the checked-in file, then tests and builds the frontend. [The Pages workflow](.github/workflows/pages.yml) calls it and deploys `workbench/frontend/dist` from the default branch. The library workflow `ci.yml` is unchanged. |
+| Local verification | Python 3.12.14 and Node 22.22.1, offline: 576 library tests, including the golden contract vectors; 32 workbench backend tests; 8 Vitest tests; the TypeScript and Vite build; the 48-card export; Ruff on `src`, `tests`, `workbench/backend` and `workbench/scripts`; mypy on 7 backend source files; the public-tree check. All passed. `tests/fixtures/golden_contract_vectors_v1.json` and both library packages are untouched. |
+| Limits | Neither new workflow has run on GitHub, and the action versions were taken from the source workflow without a remote run. GitHub Pages was not enabled or deployed in this round, so the demo address in the README is not live yet. Workbench checks install the validator from GitHub at the pinned revision; at this record that commit is on the local validator `main`, one commit ahead of its `origin/main`, and must be published first. Other workbench dependencies are version ranges, not a lock. The cases are fictional, and these checks are not human review or scientific validation. The workbench keeps its MIT license inside an Apache-2.0 repository; unifying them is an owner decision. |
+| Next | Owner review and commit of this branch. Publish the validator revision, push, check both workflows, then select GitHub Actions as the Pages source and run the Pages workflow. |
+
 ## Sentence-scoped OCR hazard gates — 2026-11-30 (Asia/Tokyo)
 
 The `feat/hybrid-ocr-hazard-gate` worktree adds opt-in `pure_hazard`,

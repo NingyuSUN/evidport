@@ -1,0 +1,7 @@
+# Lint rules for the workbench backend and scripts. Ruff applies the closest
+# configuration file, so these hold when it runs from the repository root as well.
+target-version = "py311"
+line-length = 105
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

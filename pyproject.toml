@@ -36,5 +36,15 @@ addopts = "-ra"
 target-version = "py311"
 line-length = 110
 
+# Type checking covers the workbench backend: mypy workbench/backend/src
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["workbench/backend/src"]
+
+[[tool.mypy.overrides]]
+module = ["evidport.*", "bioevidence_validator.*", "mcp.*"]
+ignore_missing_imports = true
+
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,0 +1,10 @@
+# Workbench service, validator engine and schema compiler used to reproduce the checked-in
+# audit cards. EvidPort itself comes from this checkout: python -m pip install -e '.[mcp,dev]'
+fastapi>=0.115,<1
+pydantic>=2.11,<3
+uvicorn>=0.30,<1
+httpx>=0.28,<1
+mypy>=2.4,<3
+bioai-evidence-validator @ git+https://github.com/NingyuSUN/bioai-evidence-validator.git@7ad6a2a79106d5da167716f9a25e20133d09ed5a
+linkml==1.12.1
+linkml-runtime==1.12.1

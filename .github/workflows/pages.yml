@@ -1,0 +1,34 @@
+name: Workbench demo on GitHub Pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - workbench/**
+      - .github/workflows/pages.yml
+      - .github/workflows/workbench-ci.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  verify:
+    uses: ./.github/workflows/workbench-ci.yml
+    with:
+      pages_artifact: true
+  deploy:
+    needs: verify
+    if: github.ref_name == github.event.repository.default_branch
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the verified build
+        id: deployment
+        uses: actions/deploy-pages@v4

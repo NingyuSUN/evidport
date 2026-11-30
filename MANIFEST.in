@@ -5,6 +5,7 @@ recursive-include examples *.json
 recursive-include evaluation *.json
 recursive-include tools *.py
 include tests/*.py tests/fixtures/*.json
+prune workbench
 prune artifacts
 prune data
 prune .venv

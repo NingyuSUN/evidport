@@ -10,3 +10,10 @@ build/
 .coverage
 .env
 .mcp.json
+
+# Workbench (workbench/): installed frontend packages, build output and local caches
+workbench/frontend/node_modules/
+workbench/frontend/dist/
+*.tsbuildinfo
+.workbench/
+.mypy_cache/

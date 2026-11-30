@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/NingyuSUN/evidport/actions/workflows/ci.yml"><img src="https://github.com/NingyuSUN/evidport/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/NingyuSUN/evidport/actions/workflows/workbench-ci.yml"><img src="https://github.com/NingyuSUN/evidport/actions/workflows/workbench-ci.yml/badge.svg" alt="Workbench checks"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
   <a href="docs/MCP_USAGE.md"><img src="https://img.shields.io/badge/MCP-local%20stdio%20server-19B5A5" alt="MCP: local stdio server"></a>
@@ -23,6 +24,8 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#use-it-from-an-ai-client">MCP</a> ·
   <a href="#fewer-quotations-for-a-person-to-check">Machine verification</a> ·
+  <a href="#sentence-scoped-ocr-hazard-gates">Hazard gates</a> ·
+  <a href="#interactive-provenance-workbench">Workbench</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="#limits">Limits</a>
 </p>
@@ -53,6 +56,10 @@ quotation.
   text next to the rendered page.
 - **A real admission gate.** A quotation is admitted only after a recorded human original-page
   review or, if you turn it on, when two independent readings of the page agree.
+- **Hazard-first screening.** Opt-in sentence-scoped gates admit a sentence whose text layer shows
+  no detected hazard, and keep OCR or a person for the sentences that need them.
+- **A workbench you can open.** A React inspector puts the source page, the highlighted passage
+  and the audit card side by side, against a local API or as a static demo with no backend.
 - **Three ways in.** Python API, the `evidport` CLI, and an optional local MCP server for AI
   clients. All three share the same checks.
 - **Local and offline by default.** No model API and no GPU. Network acquisition is an explicit switch.
@@ -67,6 +74,7 @@ flowchart LR
     D --> E{"Exact quotation<br/>check"}
     E -->|human original-page review| F["admitted"]
     E -->|two readings agree<br/>opt-in| F
+    E -->|hazard gate clears the sentence<br/>opt-in| F
     E -->|anything else| G["pending_review<br/>with the reason"]
     F --> H["Agent or<br/>BioAI Evidence Validator"]
 ```
@@ -189,6 +197,74 @@ This is off by default, never writes a review record and is always reported as
 `independent_reading`, not as human review. The page comparison was made by an AI assistant, and
 12 papers is a small sample. Details and limits: [machine verification](docs/MACHINE_VERIFICATION.md).
 
+## Sentence-scoped OCR hazard gates
+
+Reading every paragraph twice is the expensive way to find the few sentences with a text-layer
+problem. The hazard gates start from the text layer: a sentence with no detected hazard is
+admitted as `clean_text_layer`, and a second reading or a person is kept for the rest. Every mode
+is opt-in, for a project or for one check, and needs the same exact match as before.
+
+| `admission` | Clean sentence | Line-wrap hazard only | Glyph or typography defect |
+|---|---|---|---|
+| `pure_hazard` | Admitted | Human review | Human review |
+| `hybrid_hazard_first` | Admitted | Admitted if the recorded OCR reading of the sentences agrees | Human review |
+| `prefer_sentence_positions` | Admitted | Admitted if the caller selects the stored sentences by number | Human review |
+
+```json
+"verification": {"admission": "hybrid_hazard_first", "ocr_command": ["tesseract"]}
+```
+
+```sh
+evidport --db data/evidence check --citation 'evidence:CONVERSION_ID#BLOCK_ID' \
+  --sentences 2-3 --admission prefer_sentence_positions
+```
+
+Measured on 11 papers, 4,549 sentences of eight or more words, quoted as stored:
+
+| Policy | Admitted without a person | Sentences needing OCR |
+|---|---|---|
+| Blanket OCR | 72.28% | 99.19% |
+| Pure hazards | 71.53% | none |
+| Hybrid hazard-first | **86.19%** | 16.55% |
+| Position-quoted hazards | **88.09%** | none |
+
+In a separate test of 84 items, all four policies held all 48 known or seeded defects. A gate
+that skips the OCR comparison can still miss a substitution that leaves no detectable hazard,
+such as a replaced digit. A recorded human approval, rejection or revocation takes precedence,
+and an automatic admission writes no review record. Details and limits:
+[OCR hazard gates](docs/OCR_HAZARD_GATE.md).
+
+## Interactive provenance workbench
+
+[`workbench/`](workbench/README.md) shows the chain from a claim to its passage on the page. A
+page and bounding-box viewer sits next to an audit card with the EvidPort admission decision
+under any of the gate modes above, the hazard codes, the BioAI Evidence Validator's rule findings
+and its BEV027 semantic verdict. Each card exports to Markdown and JSON.
+
+| Mode | What runs | Use it for |
+|---|---|---|
+| Live API | A FastAPI service on the `evidport` in this checkout, serving the React build on one port | Evaluating edited claims and quotations |
+| Static demo | The same React build replaying 48 recorded evaluations, with no backend | GitHub Pages or any static file server |
+
+The 48 cards cover three synthetic cases, two presets each, four admission modes and both
+semantic-check settings. The live audit function produces them, and the workbench checks fail
+when the checked-in bundle differs from a fresh export.
+
+```sh
+python -m pip install -e . -r workbench/requirements.txt
+(cd workbench/frontend && npm ci && npm run build)
+python -m uvicorn --app-dir workbench/backend/src evidport_workbench.app:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000/. For the static demo alone, skip the Python steps and serve
+`workbench/frontend/dist/` with any static server. The
+[Pages workflow](.github/workflows/pages.yml) deploys that directory to
+https://ningyusun.github.io/evidport/ once GitHub Pages is enabled for the repository.
+
+The cases, articles, genes and OCR readings are fictional. The workbench is not part of the
+`evidport` wheel or source archive. Setup, architecture, the HTTP API and MCP configuration are
+in the [workbench guide](workbench/README.md).
+
 ## Advisory pitfall memory and batch triage
 
 Verbatim agreement does not prevent a reader from attributing an expansion cohort's denominator to a
@@ -236,6 +312,8 @@ disagreements are rejected rather than trusted. See
 | [MCP usage](docs/MCP_USAGE.md) | Client configuration, tools, the download-to-validator flow |
 | [Agent reading rules](docs/AGENT_USAGE.md) | How an agent should cite, and what it must not claim |
 | [Machine verification](docs/MACHINE_VERIFICATION.md) | The second reading, blocking reasons, measured accuracy |
+| [OCR hazard gates](docs/OCR_HAZARD_GATE.md) | Sentence-scoped admission modes, selective OCR, the policy comparison |
+| [Workbench guide](workbench/README.md) | The inspector, live API, static demo, GitHub Pages, MCP setup |
 | [Project index](PROJECT_INDEX.md) | Current status, validation records and history |
 
 ## Development
@@ -253,6 +331,10 @@ weights are not part of the repository. The
 [MCP acceptance summary](evaluation/mcp-local-20261111.json) records a separate real-paper
 check on nine papers, three of them repeated through manual intake.
 
+The workbench backend, exporter and frontend have their own checks, listed under
+[Verification](workbench/README.md#verification) in the workbench guide. They run in the
+`Workbench checks` workflow and do not change the library checks above.
+
 ## Limits
 
 - **Admission is about transcription, not truth.** An admitted quotation is in the pinned original
@@ -266,8 +348,12 @@ check on nine papers, three of them repeated through manual intake.
   is refused to avoid sidecar-file writes.
 - **Engineering validation only.** The measurements here test retrieval and quotation checks. They
   are not a scientific accuracy benchmark or a measured reduction in hallucinations.
+- **The workbench demo is synthetic.** A clear audit card reports the selected checks on a
+  fictional page snapshot. It says nothing about a real paper.
 
 ## License and citation
 
-Code: [Apache-2.0](LICENSE). Dependencies, models and papers retain their own licenses.
+Code: [Apache-2.0](LICENSE). The workbench in `workbench/` carries its own
+[MIT license](workbench/LICENSE), and its bundled validity profile stays Apache-2.0.
+Dependencies, models and papers retain their own licenses.
 To cite EvidPort, use [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" button).

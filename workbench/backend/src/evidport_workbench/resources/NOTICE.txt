@@ -1,0 +1,4 @@
+gene-disease-validity.yaml is the unchanged community profile from
+bioai-evidence-validator (Ningyu Sun), revision 7ad6a2a79106d5da167716f9a25e20133d09ed5a.
+https://github.com/NingyuSUN/bioai-evidence-validator/tree/7ad6a2a79106d5da167716f9a25e20133d09ed5a/community/profiles/gene-disease-validity
+It is distributed under Apache License 2.0 (LICENSE-profile.txt).
