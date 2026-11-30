@@ -23,8 +23,17 @@ import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
+from .quoting import sentences
 from .store import EvidenceError
-from .verification import READING_DPI, READING_PAD, RegionReader, marked_ranges
+from .verification import (
+    OCR_SCOPES,
+    READING_DPI,
+    READING_PAD,
+    OcrScope,
+    RegionReader,
+    marked_ranges,
+    needs_ocr_tiebreaker,
+)
 
 ADAPTER_VERSION = "2"
 
@@ -622,13 +631,17 @@ def _read_regions(page, rows: list[dict], reader, engine: dict) -> int:
     return failed
 
 
-def run_baseline(store, source_id: str, *, ocr_command=None) -> dict:
+def run_baseline(store, source_id: str, *, ocr_command=None, ocr_scope: OcrScope = "all_paragraphs") -> dict:
     """Fresh local text-layer extraction with PyMuPDF and pdfplumber tables.
 
     With an OCR command (argument, or JSON list in EVIDPORT_OCR_COMMAND) every
     paragraph region is also read independently, so a quotation both readings
     agree on can later be verified without a person. Block text is unchanged.
+    Set ``ocr_scope="hazard_tiebreaker"`` to read only regions containing at
+    least one sentence with a line-wrap hazard and no other detected hazard.
     """
+    if ocr_scope not in OCR_SCOPES:
+        raise EvidenceError(f"ocr_scope must be one of {', '.join(OCR_SCOPES)}")
     source = store.source(source_id)
     settings = {"execution": "fresh", "ocr": False, "text_sort": "pymupdf_sort_true",
                 "table_settings": {}, "adapter_version": ADAPTER_VERSION, "independent_reading": None,
@@ -648,6 +661,8 @@ def run_baseline(store, source_id: str, *, ocr_command=None) -> dict:
             if reader:
                 try:
                     settings["independent_reading"] = {**reader.describe(), "blocks_read": 0, "blocks_failed": 0}
+                    if ocr_scope == "hazard_tiebreaker":
+                        settings["independent_reading"]["scope"] = ocr_scope
                     engine = {key: settings["independent_reading"][key] for key in ("engine", "engine_version")}
                 except (OSError, ValueError, subprocess.SubprocessError) as exc:
                     # The text-layer extraction is still valid; only machine verification is unavailable.
@@ -677,7 +692,12 @@ def run_baseline(store, source_id: str, *, ocr_command=None) -> dict:
                         blocks.append(block)
                         paragraphs.append(block)
                     if reader and not page.rotation:
-                        failed = _read_regions(page, paragraphs, reader, engine)
+                        targets = paragraphs
+                        if ocr_scope == "hazard_tiebreaker":
+                            targets = [block for block in paragraphs
+                                       if needs_ocr_tiebreaker(block, sentences(block["text"]))]
+                        failed = (_read_regions(page, targets, reader, engine)
+                                  if targets or ocr_scope == "all_paragraphs" else 0)
                         settings["independent_reading"]["blocks_failed"] += failed
                         settings["independent_reading"]["blocks_read"] += sum(
                             "independent_reading" in block for block in paragraphs)

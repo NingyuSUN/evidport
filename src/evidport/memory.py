@@ -11,6 +11,7 @@ import json
 import os
 import re
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,7 +20,8 @@ from typing import Any
 from .mcp_locks import OperationLock
 from .quoting import sentences
 from .store import EvidenceError, Store, _match_starts, _quote
-from .verification import text_defects
+from .verification import _LINE_HYPHEN, QuoteHazards  # noqa: F401 - retained for audit callers
+from .verification import compute_quote_hazards as _compute_quote_hazards
 
 MEMORY_CODES = (
     "numbers_denominators",
@@ -35,7 +37,6 @@ _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _CITATION = re.compile(r"evidence:cv_[0-9a-f]{64}#[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}\Z")
 _LOCAL_PATH = re.compile(r"(?:[A-Za-z]:[\\/]|file://|/(?:home|Users|mnt|tmp|var|private)/)")
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
-_LINE_HYPHEN = re.compile(r"(?<=[A-Za-z])[-\u00ad] (?=[a-z])")
 
 
 def _json(value: Any) -> str:
@@ -85,21 +86,11 @@ def validate_memory_root(root: Path, *, other_roots: tuple[Path, ...] = ()) -> P
     return resolved
 
 
-def compute_quote_hazards(block: dict, *, text_truncated: bool = False) -> dict:
-    """Statelessly flag text-layer and typography hazards on a conversion block."""
-    text = block.get("text") if isinstance(block, dict) else ""
-    if not isinstance(text, str):
-        text = ""
-    collapsed = " ".join(text.split())
-    codes = {code for _, _, code in text_defects(collapsed)}
-    if _LINE_HYPHEN.search(collapsed):
-        codes.add("line_end_hyphenation")
-    if isinstance(block, dict) and block.get("superscripts"):
-        codes.add("superscript_position_lost")
-    if isinstance(block, dict) and block.get("symbol_font_spans"):
-        codes.add("symbol_font_letter")
-    ordered = sorted(codes)
-    return {"codes": ordered, "prefer_sentence_positions": bool(ordered and not text_truncated)}
+def compute_quote_hazards(
+    block: Mapping[str, object], *, text_truncated: bool = False, span: tuple[int, int] | None = None,
+) -> QuoteHazards:
+    """Flag block-wide or scoped transcription hazards, using collapsed-text offsets for ``span``."""
+    return _compute_quote_hazards(block, text_truncated=text_truncated, span=span)
 
 
 def block_sentence_hashes(block_text: str) -> set[str]:

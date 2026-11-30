@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .acquisition import AcquisitionQueue
 from .store import EvidenceError, Store
+from .verification import ADMISSION_MODES
 
 
 def load_project(path):
@@ -24,8 +25,8 @@ def load_project(path):
         raise EvidenceError("Unknown project configuration field")
     verification = config.setdefault("verification", {})
     if (not isinstance(verification, dict) or set(verification) - {"admission", "ocr_command"}
-            or verification.get("admission", "human_review") not in ("human_review", "independent_reading")):
-        raise EvidenceError("verification accepts admission=human_review|independent_reading and ocr_command")
+            or verification.get("admission", "human_review") not in ADMISSION_MODES):
+        raise EvidenceError(f"verification accepts admission={'|'.join(ADMISSION_MODES)} and ocr_command")
     command = verification.get("ocr_command")
     if command is not None and (not isinstance(command, list) or not command
                                 or any(not isinstance(part, str) or not part for part in command)):
@@ -89,7 +90,20 @@ def lacks_independent_reading(store, state, config) -> bool:
     """
     if not config["verification"].get("ocr_command") or not state.get("conversion_id"):
         return False
-    return not store.conversion(state["conversion_id"])["settings"].get("independent_reading")
+    reading = store.conversion(state["conversion_id"])["settings"].get("independent_reading")
+    if not reading:
+        return True
+    return (isinstance(reading, dict) and reading.get("scope") == "hazard_tiebreaker"
+            and config["verification"].get("admission") != "hybrid_hazard_first")
+
+
+def project_ocr_options(config: dict) -> dict:
+    """Conversion options for the project's admission policy and OCR command."""
+    verification = config["verification"]
+    options = {"ocr_command": verification.get("ocr_command")}
+    if verification.get("admission") == "hybrid_hazard_first":
+        options["ocr_scope"] = "hazard_tiebreaker"
+    return options
 
 
 def _selected(queue, config):
@@ -184,7 +198,7 @@ def sync_project(path, *, fetch=False, parse=True):
                 operations.append({"paper_id": identifier, "action": "reuse_pinned_conversion",
                                    "conversion_id": state["conversion_id"]})
             elif parse and (not state["fulltext_searchable"] or lacks_independent_reading(store, state, config)):
-                state = queue.convert(identifier, ocr_command=config["verification"].get("ocr_command"))
+                state = queue.convert(identifier, **project_ocr_options(config))
                 operations.append({"paper_id": identifier, "action": "convert", "status": state["parsing_status"]})
         except (OSError, ValueError) as exc:
             errors.append({"paper_id": identifier, "error": str(exc)})

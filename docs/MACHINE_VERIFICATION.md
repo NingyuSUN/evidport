@@ -59,6 +59,8 @@ engine can run elsewhere, for example `["ssh", "ocr-host", "tesseract"]` or
 - `admission: "independent_reading"` lets agreement admit a quotation. The default,
   `human_review`, keeps the earlier behaviour exactly.
 
+For sentence-scoped screening, see the [OCR hazard gates](OCR_HAZARD_GATE.md).
+
 Papers converted before a command was configured are extracted again as a new version on the
 next `evidport project sync` or `evidport_papers_convert`. The earlier version and its reviews are kept.
 Outside a project, set `EVIDPORT_OCR_COMMAND` to a JSON list for `evidport convert`, and pass

@@ -16,16 +16,30 @@ import os
 import re
 import subprocess
 import unicodedata
+from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from typing import Literal, NotRequired, TypedDict
 
 READING_DPI = 300
 READING_PAD = 2.0  # PDF points around the block box, so ascenders and descenders are not clipped
 READING_ARGUMENTS = ["stdin", "stdout", "--psm", "6", "-l", "eng", "--dpi", str(READING_DPI)]
 OCR_COMMAND_ENV = "EVIDPORT_OCR_COMMAND"
+AdmissionMode = Literal[
+    "human_review", "independent_reading", "pure_hazard", "hybrid_hazard_first", "prefer_sentence_positions"
+]
+HAZARD_ADMISSION_MODES = ("pure_hazard", "hybrid_hazard_first", "prefer_sentence_positions")
+ADMISSION_MODES = ("human_review", "independent_reading", *HAZARD_ADMISSION_MODES)
+OcrScope = Literal["all_paragraphs", "hazard_tiebreaker"]
+OCR_SCOPES = ("all_paragraphs", "hazard_tiebreaker")
 
 _DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2212\ufe63\uff0d"), "-")
 _QUOTES = {ord("\u2018"): "'", ord("\u2019"): "'", ord("\u201c"): '"', ord("\u201d"): '"', ord("\u00b4"): "'", ord("`"): "'",
            ord("\u2032"): "'", ord("\u2033"): '"'}
+_LINE_HYPHEN = re.compile(r"(?<=[A-Za-z])[-\u00ad] (?=[a-z])")
+_SOFT_HYPHEN = re.compile("\u00ad")
+_COLLAPSED_CONTROLS = re.compile(r"[\x0b\x0c\x1c-\x1f\x85]")
+_LIGATURES = {ord(char): unicodedata.normalize("NFKC", char) for char in "ﬀﬁﬂﬃﬄﬅﬆ"}
+_TYPOGRAPHY = (("superscripts", "superscript_position_lost"), ("symbol_font_spans", "symbol_font_letter"))
 
 # Characters a text layer should never contribute to a quotation. Each class was
 # observed replacing or hiding printed characters in real publisher PDFs.
@@ -52,7 +66,13 @@ def lenient(text: str) -> str:
     """Fold what a reader calls the same: ligatures, dash and quote styles, line-end hyphenation."""
     text = unicodedata.normalize("NFKC", text).translate(_DASHES).translate(_QUOTES)
     text = " ".join(text.split())
-    return re.sub(r"(?<=[A-Za-z])[-\u00ad] (?=[a-z])", "", text).replace("\u00ad", "")
+    return _LINE_HYPHEN.sub("", text).replace("\u00ad", "")
+
+
+def _tiebreaker_text(text: str) -> str:
+    """Fold layout and printing styles while preserving numeric and letter distinctions."""
+    text = " ".join(text.translate(_LIGATURES | _DASHES | _QUOTES).split())
+    return _LINE_HYPHEN.sub("", text).replace("\u00ad", "")
 
 
 def text_defects(text: str) -> list[tuple[int, int, str]]:
@@ -79,6 +99,172 @@ def collapsed_positions(text: str) -> list[int]:
     return positions
 
 
+def _typography_defects(
+    block: Mapping[str, object], text: str, size: int, *, strict: bool = False,
+) -> list[tuple[int, int, str]]:
+    positions = collapsed_positions(text)
+    flagged = []
+    try:
+        for field, code in _TYPOGRAPHY:
+            spans = block[field]
+            if not isinstance(spans, Iterable) or (strict and not isinstance(spans, (list, tuple))):
+                raise ValueError("typography spans must be a sequence")
+            for start, end in spans:
+                if type(start) is not int or type(end) is not int or not 0 <= start < end <= len(text):
+                    raise ValueError("typography range outside block text")
+                flagged.append((positions[start], positions[end - 1] + 1, code))
+    except (KeyError, TypeError, ValueError):
+        flagged.append((0, size, "typography_not_recorded"))
+    return flagged
+
+
+class QuoteHazards(TypedDict):
+    """Known text-layer hazard codes and a suggestion to quote the stored text by position."""
+
+    codes: list[str]
+    prefer_sentence_positions: bool
+
+
+def _scoped_hazard_ranges(block: Mapping[str, object], text: str, collapsed: str) -> list[tuple[int, int, str]]:
+    flagged = text_defects(collapsed) + _typography_defects(block, text, len(collapsed), strict=True)
+    flagged.extend((m.start(), m.end(), "line_end_hyphenation")
+                   for m in _LINE_HYPHEN.finditer(collapsed))
+    flagged.extend((m.start(), m.end(), "line_end_hyphenation") for m in _SOFT_HYPHEN.finditer(collapsed))
+    # Whitespace normalization can erase some control characters, including form feeds.
+    if _COLLAPSED_CONTROLS.search(text):
+        positions = collapsed_positions(text)
+        for match in _COLLAPSED_CONTROLS.finditer(text):
+            position = positions[match.start()]
+            flagged.append((max(0, position - 1), min(len(collapsed), position + 2), "control_character"))
+    return flagged
+
+
+def _overlapping_codes(flagged: list[tuple[int, int, str]], start: int, end: int) -> list[str]:
+    return sorted({code for low, high, code in flagged if low < end and high > start})
+
+
+def compute_quote_hazards(
+    block: Mapping[str, object], *, text_truncated: bool = False, span: tuple[int, int] | None = None,
+) -> QuoteHazards:
+    """Flag text-layer and typography hazards without OCR or store access.
+
+    Omit ``span`` for the original advisory block-wide result. Supply a nonempty
+    half-open range over whitespace-collapsed block text (e.g. from
+    ``quoting.sentences``) to localize hazards and detect absent typography.
+    Position advice also considers hazards elsewhere in the block and is suppressed
+    when the caller cannot offer sentence numbering (``text_truncated``).
+    """
+    text = block.get("text") if isinstance(block, Mapping) else ""
+    if not isinstance(text, str):
+        text = ""
+    collapsed = " ".join(text.split())
+    if span is not None:
+        start, end = span
+        if type(start) is not int or type(end) is not int or not 0 <= start < end <= len(collapsed):
+            raise ValueError("Quote hazard span must be a nonempty range within collapsed block text")
+        flagged = _scoped_hazard_ranges(block, text, collapsed)
+        return {"codes": _overlapping_codes(flagged, start, end),
+                "prefer_sentence_positions": bool(flagged and not text_truncated)}
+    codes = {code for _, _, code in text_defects(collapsed)}
+    if _LINE_HYPHEN.search(collapsed):
+        codes.add("line_end_hyphenation")
+    if isinstance(block, Mapping):
+        codes.update(code for field, code in _TYPOGRAPHY if block.get(field))
+    return {"codes": sorted(codes), "prefer_sentence_positions": bool(codes and not text_truncated)}
+
+
+def needs_ocr_tiebreaker(block: Mapping[str, object], spans: list[tuple[int, int]]) -> bool:
+    """Whether a paragraph contains a sentence for which hybrid admission needs OCR."""
+    text = block.get("text")
+    if not isinstance(text, str) or not spans:
+        return False
+    collapsed = " ".join(text.split())
+    if "\u00ad" not in collapsed and not _LINE_HYPHEN.search(collapsed):
+        return False
+    flagged = _scoped_hazard_ranges(block, text, collapsed)
+    return any(_overlapping_codes(flagged, start, end) == ["line_end_hyphenation"] for start, end in spans)
+
+
+def _block_ineligibility(block: Mapping[str, object]) -> list[str]:
+    blocking = []
+    if block.get("kind") != "paragraph":
+        blocking.append("not_a_text_paragraph")
+    if block.get("issues"):
+        blocking.append("block_has_extraction_issues")
+    if block.get("location_accuracy") != "region":
+        blocking.append("no_exact_page_region")
+    return blocking
+
+
+class MachineVerificationResult(TypedDict):
+    status: Literal["not_eligible", "not_run", "agrees", "disagrees", "not_applicable"]
+    blocking: list[str]
+    engine: NotRequired[object]
+    engine_version: NotRequired[object]
+
+
+def _compare_ocr(
+    block: Mapping[str, object], quote: str, matches: Callable[[str, str], bool],
+) -> MachineVerificationResult:
+    reading = block.get("independent_reading")
+    if not isinstance(reading, dict) or not isinstance(reading.get("text"), str):
+        return {"status": "not_run", "blocking": ["independent_reading_not_recorded"]}
+    wanted = _tiebreaker_text(quote)
+    agrees = bool(wanted and matches(_tiebreaker_text(reading["text"]), wanted))
+    return {"status": "agrees" if agrees else "disagrees",
+            "blocking": [] if agrees else ["independent_reading_differs"],
+            "engine": reading.get("engine"), "engine_version": reading.get("engine_version")}
+
+
+class HazardGateResult(QuoteHazards):
+    """Decision before applying the quotation's review history."""
+
+    mode: AdmissionMode
+    route: Literal["clean_text_layer", "ocr_tiebreaker", "sentence_position"] | None
+    blocking: list[str]
+
+
+def evaluate_quote_gate(
+    block: Mapping[str, object], span: tuple[int, int] | None, *, mode: AdmissionMode,
+    quoted_by_position: bool, matches: Callable[[str, str], bool],
+) -> tuple[HazardGateResult, MachineVerificationResult]:
+    """Evaluate a uniquely located sentence range and return its gate and OCR diagnostics.
+
+    The caller verifies the exact quotation and its position before invoking this
+    function. ``span=None`` represents an exact quotation with ambiguous locations.
+    """
+    if mode not in HAZARD_ADMISSION_MODES:
+        raise ValueError("A hazard admission mode is required")
+    hazards = compute_quote_hazards(block, span=span)
+    result: HazardGateResult = {**hazards, "mode": mode, "route": None, "blocking": []}
+    machine: MachineVerificationResult = {"status": "not_run", "blocking": []}
+    result["blocking"] = _block_ineligibility(block)
+    if not result["blocking"]:
+        codes = hazards["codes"]
+        if span is None:
+            result["blocking"] = ["ambiguous_quote_position"]
+            result["prefer_sentence_positions"] = True
+        elif not codes:
+            result["route"] = "clean_text_layer"
+        elif codes != ["line_end_hyphenation"] or mode == "pure_hazard":
+            result["blocking"] = codes
+        elif mode == "prefer_sentence_positions":
+            if quoted_by_position:
+                result["route"] = "sentence_position"
+            else:
+                result["blocking"] = ["sentence_position_required"]
+        else:
+            text = block["text"]
+            assert isinstance(text, str)  # the scoped hazard check already validated the range
+            start, end = span
+            machine = _compare_ocr(block, " ".join(text.split())[start:end], matches)
+            if machine["status"] == "agrees":
+                result["route"] = "ocr_tiebreaker"
+            else:
+                result["blocking"] = machine["blocking"]
+    return result, machine
+
+
 def machine_verification(block: dict, quote: str, starts: list[int], matches) -> dict:
     """Decide whether two independent readings settle this exact quotation.
 
@@ -87,35 +273,18 @@ def machine_verification(block: dict, quote: str, starts: list[int], matches) ->
     """
     reading = block.get("independent_reading")
     engine = {key: reading.get(key) for key in ("engine", "engine_version")} if isinstance(reading, dict) else {}
-    blocking = []
-    if block.get("kind") != "paragraph":
-        blocking.append("not_a_text_paragraph")
-    if block.get("issues"):
-        blocking.append("block_has_extraction_issues")
-    if block.get("location_accuracy") != "region":
-        blocking.append("no_exact_page_region")
+    blocking = _block_ineligibility(block)
     if blocking:
         return {"status": "not_eligible", "blocking": blocking, **engine}
     if not isinstance(reading, dict) or not isinstance(reading.get("text"), str):
         return {"status": "not_run", "blocking": ["independent_reading_not_recorded"], **engine}
     text = block["text"]
     collapsed = " ".join(text.split())
-    flagged = text_defects(collapsed)
-    try:
-        positions = collapsed_positions(text)
-        for field, code in (("superscripts", "superscript_position_lost"), ("symbol_font_spans", "symbol_font_letter")):
-            for start, end in block[field]:
-                if type(start) is not int or type(end) is not int or not 0 <= start < end <= len(text):
-                    raise ValueError("typography range outside block text")
-                flagged.append((positions[start], positions[end - 1] + 1, code))
-    except (KeyError, TypeError, ValueError):
-        # Absent or malformed typography: superscripts and symbol fonts cannot be told apart from
-        # ordinary text, so nothing in this block is settled by machine.
-        flagged.append((0, len(collapsed), "typography_not_recorded"))
+    flagged = text_defects(collapsed) + _typography_defects(block, text, len(collapsed))
     length = len(" ".join(quote.split()))
     reasons = None
     for start in starts:
-        overlapping = sorted({code for low, high, code in flagged if low < start + length and high > start})
+        overlapping = _overlapping_codes(flagged, start, start + length)
         if not overlapping:
             reasons = []
             break

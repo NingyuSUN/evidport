@@ -5,6 +5,8 @@ import argparse
 import json
 from pathlib import Path
 
+from .verification import ADMISSION_MODES, OCR_SCOPES
+
 
 def parser():
     cli = argparse.ArgumentParser(description="Versioned local evidence with original-page review")
@@ -20,6 +22,7 @@ def parser():
     convert.add_argument("--source", required=True)
     convert.add_argument("--backend", choices=["baseline", "grobid"], required=True)
     convert.add_argument("--endpoint", help="Explicit existing GROBID endpoint")
+    convert.add_argument("--ocr-scope", choices=OCR_SCOPES, help="Paragraphs to OCR with the baseline backend")
     pilot = commands.add_parser("import-pilot", help="Snapshot hash-checked pre-parsed variants")
     pilot.add_argument("--manifest", required=True, type=Path)
     pilot.add_argument("--parser", action="append", required=True, help="name=output-root")
@@ -40,15 +43,17 @@ def parser():
         if name == "show":
             command.add_argument("--sentences", action="store_true",
                                  help="Also number the block's sentences, to quote by position with check --sentences")
-    check = commands.add_parser("check", help="Admit only an exact, human-reviewed quote")
+    check = commands.add_parser("check", help="Check an exact quote under the selected admission policy")
     check.add_argument("--citation", required=True)
     quoted = check.add_mutually_exclusive_group(required=True)
     quoted.add_argument("--quote")
     quoted.add_argument("--sentences", metavar="FIRST[-LAST]",
                         help="Take the quotation from the stored text by sentence position, e.g. 2 or 2-3")
     check.add_argument("--inspect", action="store_true", help="Check text presence only; never admits evidence")
-    check.add_argument("--accept-independent-reading", action="store_true",
-                       help="Also admit a quote the text layer and the recorded OCR reading agree on")
+    admission = check.add_mutually_exclusive_group()
+    admission.add_argument("--accept-independent-reading", action="store_true",
+                           help="Also admit a quote the text layer and the recorded OCR reading agree on")
+    admission.add_argument("--admission", choices=ADMISSION_MODES, help="Override human-review-only admission")
     review = commands.add_parser("review", help="Append a review decision; human identity is self-declared")
     review.add_argument("--citation", required=True)
     review.add_argument("--quote", required=True)
@@ -206,8 +211,11 @@ def main(argv=None):
         elif args.command == "convert":
             from .adapters import run_baseline, run_grobid
             if args.backend == "baseline":
-                result = run_baseline(store, args.source)
+                options = {"ocr_scope": args.ocr_scope} if args.ocr_scope else {}
+                result = run_baseline(store, args.source, **options)
             else:
+                if args.ocr_scope:
+                    raise ValueError("--ocr-scope requires the baseline backend")
                 if not args.endpoint:
                     raise ValueError("GROBID requires an explicit --endpoint")
                 result = run_grobid(store, args.source, endpoint=args.endpoint)
@@ -247,13 +255,15 @@ def main(argv=None):
         elif args.command == "history":
             result = store.reviews(args.citation)
         elif args.command == "check":
+            positions = {}
             if args.sentences:
                 first, _, last = args.sentences.partition("-")
                 if not first.isdigit() or (last and not last.isdigit()):
                     raise ValueError("--sentences takes FIRST or FIRST-LAST, counted from 1")
-                args.quote = store.sentence_quote(args.citation, int(first), int(last) if last else None)
+                positions = {"first_sentence": int(first), "last_sentence": int(last) if last else None}
             result = store.check(args.citation, args.quote, require_review=not args.inspect,
-                                 accept_independent_reading=args.accept_independent_reading)
+                                 accept_independent_reading=args.accept_independent_reading,
+                                 admission=args.admission, **positions)
             exit_code = 0 if result.get("quote_matches" if args.inspect else "admitted") else 2
         elif args.command == "review":
             result = store.review(args.citation, args.quote, decision=args.decision,

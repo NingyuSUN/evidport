@@ -449,7 +449,7 @@ class AcquisitionQueue:
                 return state
         return state
 
-    def convert(self, paper_id, backend="baseline", *, endpoint=None, ocr_command=None):
+    def convert(self, paper_id, backend="baseline", *, endpoint=None, ocr_command=None, ocr_scope=None):
         self._require_writable()
         from .adapters import run_baseline, run_grobid
         state = self.current(paper_id)
@@ -460,6 +460,10 @@ class AcquisitionQueue:
         if backend == "grobid" and not endpoint:
             raise EvidenceError("GROBID requires an explicit endpoint")
         options = {"ocr_command": ocr_command} if ocr_command else {}
+        if ocr_scope is not None:
+            if backend != "baseline":
+                raise EvidenceError("OCR scope requires the baseline backend")
+            options["ocr_scope"] = ocr_scope
         result = (run_baseline(self.store, state["source_id"], **options) if backend == "baseline"
                   else run_grobid(self.store, state["source_id"], endpoint=endpoint))
         state["last_conversion_attempt"] = {"conversion_id": result["conversion_id"], "status": result["status"]}

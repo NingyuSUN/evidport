@@ -17,7 +17,8 @@ from urllib.parse import unquote, urlsplit
 
 from .memory import MemoryLedger, _public_note, compute_quote_hazards, validate_memory_root
 from .packets import create_packet
-from .store import EvidenceError, Store
+from .store import EvidenceError, Store, _admission_mode
+from .verification import AdmissionMode
 
 MAX_TEXT = 20_000
 MAX_QUERY = 1_000
@@ -83,10 +84,13 @@ class EvidenceTools:
     """Evidence retrieval with fixed roots, explicit versions and strict review checks."""
 
     def __init__(self, store_root: Path, review_root: Path, selected_versions: dict[str, str] | None = None,
-                 *, accept_independent_reading: bool = False, memory_root: Path | None = None):
+                 *, accept_independent_reading: bool = False, memory_root: Path | None = None,
+                 admission: AdmissionMode | None = None):
         if type(accept_independent_reading) is not bool:
             raise EvidenceError("accept_independent_reading must be a boolean")
         self.accept_independent_reading = accept_independent_reading
+        _admission_mode(admission, accept_independent_reading)
+        self.admission = admission
         self.store_root = Path(store_root).resolve()
         self.review_root = Path(review_root).resolve()
         if (self.store_root == self.review_root or self.store_root in self.review_root.parents
@@ -350,15 +354,21 @@ class EvidenceTools:
         _required(citation, "citation", 300)
         store = self._store()
         snap = self._memory()
-        if first_sentence is not None or last_sentence is not None:
+        positioned = first_sentence is not None or last_sentence is not None
+        if positioned:
             if quote is not None or first_sentence is None:
                 raise EvidenceError("Give either a quote or sentence positions starting with first_sentence")
-            # The quotation is taken from the stored text by position; nothing typed can differ from it.
-            quote = store.sentence_quote(citation, first_sentence, last_sentence)
-        _required(quote, "quote", MAX_TEXT)
+        else:
+            _required(quote, "quote", MAX_TEXT)
         checked = store.check(citation, quote, require_review=True,
-                              accept_independent_reading=self.accept_independent_reading)
+                              accept_independent_reading=self.accept_independent_reading, admission=self.admission,
+                              first_sentence=first_sentence, last_sentence=last_sentence)
+        quote = _required(checked["quote"], "quote", MAX_TEXT)
         item = store.get(citation)
+        truncated = len(item["block"]["text"]) > MAX_TEXT
+        gate = checked.get("hazard_gate")
+        if gate is not None and truncated:
+            gate["prefer_sentence_positions"] = False
         notes = snap.for_quote(citation=citation, document_id=item["source"]["document_id"],
                                role=item["source"]["role"], block_text=item["block"]["text"], quote=quote)
         return {**checked, "source_id": item["source"]["source_id"],
@@ -367,8 +377,7 @@ class EvidenceTools:
                 "locator_sha256": hashlib.sha256(_json(item["block"]["locator"]).encode()).hexdigest(),
                 "block_issues": _issues(item["block"].get("issues", [])),
                 "conversion_issues": _issues(item["conversion_issues"]),
-                "quote_hazards": compute_quote_hazards(item["block"],
-                                                       text_truncated=len(item["block"]["text"]) > MAX_TEXT),
+                "quote_hazards": compute_quote_hazards(item["block"], text_truncated=truncated),
                 "memory": snap.summary_dict(notes)}
 
     def versions(self, document_id, limit=10, cursor=None):

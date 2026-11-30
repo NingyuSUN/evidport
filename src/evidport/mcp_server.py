@@ -27,7 +27,6 @@ def create_server(project_config: Path, *, allow_network=False):
         raise EvidenceError("Install the optional MCP dependency: uv sync --extra mcp --extra pdf") from exc
 
     config = load_project(project_config)
-    by_reading = config["verification"].get("admission") == "independent_reading"
     operation_lock = threading.RLock()
     papers = PaperTools(project_config, allow_network=allow_network)
     jobs = LocalJobs(config["runs"] / "mcp-jobs", operation_lock)
@@ -57,7 +56,7 @@ def create_server(project_config: Path, *, allow_network=False):
     def evidence():
         return EvidenceTools(config["store"], config["runs"] / "mcp-review",
                              selected_versions=papers.selected_versions(),
-                             accept_independent_reading=by_reading,
+                             admission=config["verification"].get("admission"),
                              memory_root=config.get("memory"))
 
     def locked(function, *args, **kwargs):
@@ -170,10 +169,9 @@ def create_server(project_config: Path, *, allow_network=False):
         """Check complete exact quotation. Prefer first_sentence/last_sentence (numbers from
         evidport_evidence_get with sentences=true): the quotation is then taken from the stored text and
         returned in `quote`, so it cannot differ from the source. A typed quote must match exactly; when it
-        does not, `suggested_quotes` gives the stored text it corresponds to, to use instead. Matching alone
-        never admits evidence: admission needs a recorded human original-page review or, when the project
-        enables it, agreement with an independent OCR reading of the same page region. The result names
-        the route and anything that still needs a person."""
+        does not, `suggested_quotes` can give the corresponding stored text. The project sets the admission
+        policy. Human original-page review is the default. Projects can opt into OCR agreement or a sentence
+        hazard gate. The result names the route and anything that still needs a person."""
         return await call(lambda: evidence().check_quote(citation, quote, first_sentence, last_sentence))
 
     @server.tool(structured_output=True, annotations=readonly)

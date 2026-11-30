@@ -48,13 +48,19 @@ def sentences(text: str) -> list[tuple[int, int]]:
     return [(start, end - 1) for start, end in itertools.pairwise(cuts) if end - 1 > start]
 
 
-def sentence_span(text: str, first: int, last: int | None = None) -> str:
-    """The stored text of sentences ``first`` to ``last`` (1-based, inclusive)."""
+def sentence_bounds(text: str, first: int, last: int | None = None) -> tuple[int, int]:
+    """Collapsed-text bounds of sentences ``first`` to ``last`` (1-based, inclusive)."""
     spans = sentences(text)
     last = first if last is None else last
     if type(first) is not int or type(last) is not int or not 1 <= first <= last <= len(spans):
         raise ValueError(f"Sentence positions must be integers with 1 <= first <= last <= {len(spans)}")
-    return _collapse(text)[spans[first - 1][0]:spans[last - 1][1]]
+    return spans[first - 1][0], spans[last - 1][1]
+
+
+def sentence_span(text: str, first: int, last: int | None = None) -> str:
+    """The stored text of sentences ``first`` to ``last`` (1-based, inclusive)."""
+    start, end = sentence_bounds(text, first, last)
+    return _collapse(text)[start:end]
 
 
 def _style(text: str) -> str:

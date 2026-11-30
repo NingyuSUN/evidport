@@ -1,5 +1,21 @@
 # EvidPort — project index
 
+## Sentence-scoped OCR hazard gates — 2026-11-30 (Asia/Tokyo)
+
+The `feat/hybrid-ocr-hazard-gate` worktree adds opt-in `pure_hazard`,
+`hybrid_hazard_first`, and `prefer_sentence_positions` admission policies. The
+baseline adapter can restrict OCR to paragraph regions with a line-wrap candidate.
+`Store.check` accepts inclusive sentence positions, and hazard decisions respect the
+existing exact-match and quote-specific review gates. The canonical and compatibility
+packages continue to share the same modules.
+
+The [OCR hazard gate guide](docs/OCR_HAZARD_GATE.md) records CLI, library and MCP
+usage, the 11-paper, 4,549-sentence comparison, and the 84-item defect experiment.
+New tests use generated PDFs and fake OCR readings to exercise policy routing,
+defect signals, and compatibility with archived conversions and review records.
+Local verification passed all 576 tests, including the golden contract vectors,
+along with Ruff and the public-tree check.
+
 ## Unified EvidPort naming and shared contract vectors — 2026-11-27 (Asia/Tokyo)
 
 The distribution is declared as `name = "evidport"`. The implementation lives in

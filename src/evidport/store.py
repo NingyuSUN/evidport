@@ -17,12 +17,28 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from .quoting import align, sentence_span, sentences
-from .verification import machine_verification
+from .quoting import align, sentence_bounds, sentence_span, sentences
+from .verification import (
+    ADMISSION_MODES,
+    HAZARD_ADMISSION_MODES,
+    AdmissionMode,
+    evaluate_quote_gate,
+    machine_verification,
+)
 
 
 class EvidenceError(ValueError):
     """Invalid input, unavailable evidence, or failed integrity verification."""
+
+
+def _admission_mode(admission: AdmissionMode | None, accept_independent_reading: bool) -> AdmissionMode:
+    if admission is not None:
+        if admission not in ADMISSION_MODES:
+            raise EvidenceError(f"admission must be one of {', '.join(ADMISSION_MODES)}")
+        if accept_independent_reading and admission != "independent_reading":
+            raise EvidenceError("accept_independent_reading conflicts with the selected admission mode")
+        return admission
+    return "independent_reading" if accept_independent_reading else "human_review"
 
 
 _KINDS = {"sources": ("src", "source_id"), "ingestions": ("ing", "ingestion_id"),
@@ -719,19 +735,43 @@ class Store:
         self._events()
         return {**record, "review_id": review_id}
 
-    def check(self, citation: str, quote: str, *, require_review=True, accept_independent_reading=False) -> dict:
+    def check(
+        self, citation: str, quote: str | None = None, *, require_review: bool = True,
+        accept_independent_reading: bool = False, admission: AdmissionMode | None = None,
+        first_sentence: int | None = None, last_sentence: int | None = None,
+    ) -> dict:
         """Admit an exact quotation after a human review of the original page.
 
         With ``accept_independent_reading`` a quotation is also admitted when the
         text layer and the recorded OCR reading of the same page region agree on
         it and it touches no known text-layer defect. That route records no review;
         a recorded rejection or revocation of the quotation always overrides it.
+
+        ``admission`` selects an explicit policy, including the three sentence-scoped
+        hazard modes. Pass a typed quote or one-based inclusive sentence positions.
+        In ``prefer_sentence_positions`` mode only a positional selection can clear
+        a line-wrap hazard. All automatic routes leave the review ledger untouched.
         """
         if type(require_review) is not bool or type(accept_independent_reading) is not bool:
             raise EvidenceError("require_review and accept_independent_reading must be booleans")
-        normalized_quote = _quote(quote)
+        mode = _admission_mode(admission, accept_independent_reading)
+        positioned = first_sentence is not None or last_sentence is not None
+        if positioned and (quote is not None or first_sentence is None):
+            raise EvidenceError("Give either a quote or sentence positions starting with first_sentence")
+        normalized_quote = "" if positioned else _quote(quote)
         item = self.get(citation)
-        starts = list(_match_starts(item["block"]["text"], normalized_quote))
+        block = item["block"]
+        text = block["text"]
+        span = None
+        if first_sentence is not None:
+            try:
+                span = sentence_bounds(text, first_sentence, last_sentence)
+            except ValueError as exc:
+                raise EvidenceError(str(exc)) from exc
+            quote = normalized_quote = " ".join(text.split())[span[0]:span[1]]
+        starts = list(_match_starts(text, normalized_quote))
+        if span is not None and mode in HAZARD_ADMISSION_MODES:
+            starts = [start for start in starts if start == span[0]]
         matches = bool(starts)
         events = [e for e in self._events(citation) if e["normalized_quote"] == normalized_quote]
         event = events[-1] if events else None
@@ -741,8 +781,18 @@ class Store:
             if not event["packet_id"]:
                 raise EvidenceError("Approved event is missing its original packet")
             self._packet(event["packet_id"], item)
-        machine = (machine_verification(item["block"], normalized_quote, starts, _matches) if matches
-                   else {"status": "not_applicable", "blocking": ["quote_not_found"]})
+        gate = None
+        if not matches:
+            machine = {"status": "not_applicable", "blocking": ["quote_not_found"]}
+        elif mode in HAZARD_ADMISSION_MODES:
+            if span is None and len(starts) == 1:
+                start, end = starts[0], starts[0] + len(normalized_quote)
+                enclosed = [(low, high) for low, high in sentences(text) if low < end and high > start]
+                span = (enclosed[0][0], enclosed[-1][1])
+            gate, machine = evaluate_quote_gate(block, span, mode=mode, quoted_by_position=positioned,
+                                                matches=_matches)
+        else:
+            machine = machine_verification(block, normalized_quote, starts, _matches)
         # A typed quotation that is not found may still correspond to one place in the block. The stored
         # text there is offered for the caller to quote instead; it is never admitted in the typed one's place.
         suggested = [] if matches else [
@@ -750,16 +800,22 @@ class Store:
             for row in align(item["block"]["text"], normalized_quote)]
         if any(not _matches(item["block"]["text"], row["quote"]) for row in suggested):
             suggested = []
-        by_reading = bool(accept_independent_reading and machine["status"] == "agrees" and not event)
-        admitted = bool(matches and require_review and (approved or by_reading))
-        route = None if not admitted else "human_review" if approved else "independent_reading"
+        automatic_route = gate["route"] if gate else None
+        if mode == "independent_reading" and machine["status"] == "agrees":
+            automatic_route = "independent_reading"
+        route = None
+        if matches and require_review:
+            route = "human_review" if approved else automatic_route if not event else None
         reason = ("inspection_only" if not require_review else "quote_not_found" if not matches else
                   "human_reviewed_extraction" if route == "human_review" else
-                  "independent_reading_agreement" if route else event["decision"] if event else "pending_review")
+                  "independent_reading_agreement" if route == "independent_reading" else
+                  route or (event["decision"] if event else "pending_review"))
         meaning = ("Text layer and an independent OCR reading agree on this quotation; no person reviewed it; "
                    "not scientific, external, or clinical validation" if route == "independent_reading" else
                    "Reviewed extraction only; not scientific, external, or clinical validation")
-        return {"citation": citation, "quote": quote, "quote_matches": matches, "admitted": admitted,
+        if route in ("clean_text_layer", "ocr_tiebreaker", "sentence_position"):
+            meaning = "Automatic transcription screening. Human review is pending."
+        result = {"citation": citation, "quote": quote, "quote_matches": matches, "admitted": route is not None,
                 "reason": reason, "admission_route": route, "machine_verification": machine,
                 "suggested_quotes": suggested,
                 "review_status": event["decision"] if event else "pending",
@@ -767,6 +823,9 @@ class Store:
                 "parser": item["parser"], "parser_version": item["parser_version"],
                 "review_id": event["review_id"] if event else None, "scientifically_verified": False,
                 "meaning": meaning}
+        if gate is not None:
+            result["hazard_gate"] = gate
+        return result
 
     def audit(self) -> dict:
         errors, counts = [], {}

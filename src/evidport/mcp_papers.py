@@ -17,7 +17,7 @@ from urllib.parse import quote
 from . import literature
 from .acquisition import AcquisitionQueue
 from .store import EvidenceError, Store
-from .workflow import lacks_independent_reading, load_project
+from .workflow import lacks_independent_reading, load_project, project_ocr_options
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_RESULTS = 20
@@ -336,8 +336,7 @@ class PaperTools:
               and not lacks_independent_reading(queue.store, state, self.config)):
             operation = "reuse_conversion"
         else:
-            state = queue.convert(paper_id, backend="baseline",
-                                  ocr_command=self.config["verification"].get("ocr_command"))
+            state = queue.convert(paper_id, backend="baseline", **project_ocr_options(self.config))
             operation = "baseline_conversion"
         return {**_row(state), "operation": operation, "operation_succeeded": bool(state["fulltext_searchable"])}
 
