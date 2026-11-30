@@ -79,6 +79,21 @@ agreement. Machine verification never writes to the review ledger and is never r
 human review. It settles transcription only: context, entailment and scientific support are
 separate checks, and a consumer that requires a recorded human review must keep requiring it.
 
+## Measured admission rate
+
+On 12 papers (2026-11-17), 4,553 sentences of eight or more words were quoted as the block stores
+them and checked under `independent_reading`:
+
+| Sentences | Admitted without a person |
+|---|---|
+| All | **72.2%** (3,287 of 4,553) |
+| Without digits | 87.9% |
+| With digits | 58.0% |
+
+The rest are held back by reading disagreement, superscripts, symbol-font letters and detected
+defects. The sentence-scoped [OCR hazard gates](OCR_HAZARD_GATE.md) were added to reduce that
+holdback.
+
 ## How far agreement can be trusted
 
 Agreement is not proof: two readings can be wrong in the same way. This was tested on 12

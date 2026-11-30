@@ -1,6 +1,6 @@
 include README.md LICENSE NOTICE CITATION.cff PROJECT_INDEX.md AGENTS.md uv.lock
 recursive-include docs *.md
-include docs/assets/logo.svg
+include docs/assets/logo.svg docs/assets/hero-banner.svg docs/assets/ocr-hazard-pipeline.svg
 recursive-include examples *.json
 recursive-include evaluation *.json
 recursive-include tools *.py

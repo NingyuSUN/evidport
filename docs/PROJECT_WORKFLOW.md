@@ -4,6 +4,26 @@ EvidPort joins acquisition, local intake and extraction without duplicating the 
 store. It works offline unless `sync --fetch` is requested. The optional
 [local MCP interface](MCP_USAGE.md) exposes the same project and review boundaries.
 
+## How it works
+
+```mermaid
+flowchart LR
+    A["DOIs or<br/>bounded search"] --> B["Free PDF, or<br/>manual-download task"]
+    B --> C["Original bytes<br/>SHA-256 + identity"]
+    C --> D["Pinned extraction<br/>blocks + page regions"]
+    D --> E{"Exact quotation<br/>check"}
+    E -->|human original-page review| F["admitted"]
+    E -->|two readings agree<br/>opt-in| F
+    E -->|hazard gate clears the sentence<br/>opt-in| F
+    E -->|anything else| G["pending_review<br/>with the reason"]
+    F --> H["Agent or<br/>BioAI Evidence Validator"]
+```
+
+Each extraction is a version. A citation such as `evidence:CONVERSION_ID#BLOCK_ID` names one
+version and one block; newer versions never inherit older approvals. Main articles and supplements
+have separate identities. The Python API, the `evidport` CLI and the optional local MCP server
+share the same checks.
+
 ## Configure and resume
 
 Start with [examples/project.json](../examples/project.json). Required fields are `schema: 1`,
@@ -75,13 +95,42 @@ Free access is not necessarily an open redistribution license. Missing links and
 are not proof of a paywall. Saved query, provider, time, hashes, counts, caps and errors document
 the search scope, not relevance or completeness. Provider query syntax may differ.
 
+## Find, check and review a quotation
+
+```sh
+evidport --db data/evidence search 'sample size'
+evidport --db data/evidence show  --citation 'evidence:CONVERSION_ID#BLOCK_ID'
+evidport --db data/evidence check --citation 'evidence:CONVERSION_ID#BLOCK_ID' --quote 'Exact quotation'
+evidport --db data/evidence show  --citation 'evidence:CONVERSION_ID#BLOCK_ID' --sentences
+evidport --db data/evidence check --citation 'evidence:CONVERSION_ID#BLOCK_ID' --sentences 2-3
+```
+
+The last two take the quotation from the stored text by sentence position, so nothing typed can
+differ from the source. A typed quotation that is not found comes back with the stored text it
+corresponds to, if there is exactly one such place. `check` answers with the decision and how it
+was reached; see [machine verification](MACHINE_VERIFICATION.md#what-a-result-says) and the
+[OCR hazard gates](OCR_HAZARD_GATE.md) for the opt-in admission modes.
+
+`evidport ... packet` builds the material for a human review, and `review` appends the decision.
+`check --inspect` tests text presence only and never admits evidence.
+
 ## Validator contract
 
-Install EvidPort and BioAI Evidence Validator in the same environment, then:
+[BioAI Evidence Validator](https://github.com/NingyuSUN/bioai-evidence-validator) decides whether
+an AI-produced record may be used. EvidPort supplies the evidence side: the validator binds the
+PDF hash, publication identifier, exact citation and quotation, and opens the store read-only.
+Install both in the same environment, then:
 
 ```sh
 bioevidence validate record.json --profile literature-claim --evidence-library data/evidence
+bioevidence validate record.json --profile literature-claim --evidence-library data/evidence --accept-independent-reading
 ```
+
+The first command accepts only a recorded human review. The second also accepts machine-verified
+quotations, recomputed by the validator itself. Through the validator's MCP consumer, citations
+are retrieved from the server and checked again against the local library; protocol failures and
+disagreements are rejected rather than trusted. See
+[MCP usage](MCP_USAGE.md#validate-a-proposed-record).
 
 The adapter is optional and separate from the validator's older embedded archive option.
 No unpublished package is silently downloaded from an index.
@@ -102,6 +151,28 @@ is read from pinned responses, not refreshed invisibly during validation.
 Quote review concerns extraction, not scientific truth. Domain interpretation and contradictory
 evidence remain the consumer's responsibility. Enabling this adapter changes no historical
 benchmark result and supplies no measured agent hallucination rate.
+
+## Advisory pitfall memory and batch triage
+
+Verbatim agreement does not prevent a reader from attributing an expansion cohort's denominator to a
+primary GWAS or overlooking a table-versus-prose discrepancy. Curators can record non-citable
+advisory reading notes in a separate append-only hash-chained ledger without altering `Store` or its
+admission verdicts, scan conversions offline for the ~0.5% of sentences with OCR or character
+defects, or import `BEV027`/`BEV028`/`BEV029` semantic findings from Validator reports:
+
+```sh
+evidport --db data/evidence scan
+evidport --db data/evidence memory --memory-db data/memory import-validator report.json --dry-run
+evidport --db data/evidence memory --memory-db data/memory add \
+  --citation 'evidence:CONVERSION_ID#BLOCK_ID' --sentences 1-2 \
+  --related-citation 'evidence:CONVERSION_ID#OTHER_BLOCK_ID' \
+  --code numbers_denominators --actor curator --actor-kind human \
+  --note 'Check expansion cohort size here against primary GWAS sample size in OTHER_BLOCK_ID.'
+evidport memory --memory-db data/memory audit
+```
+
+Setting `"memory": "data/memory"` in `project.json` (non-nested with `store`, `queue`, `inbox` and
+`runs`) surfaces matching notes and stateless `quote_hazards` read-only through `evidport-mcp`.
 
 ## Operations
 
