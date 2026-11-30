@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="eh-title eh-desc" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" role="img" aria-labelledby="eh-title eh-desc" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif">
   <title id="eh-title">EvidPort: exact PDF provenance and an OCR gate that cut human review by 57%</title>
   <desc id="eh-desc">Banner. Left rail: EvidPort, paper provenance, OCR gate and live workbench, available as a Python API, a CLI, 13 local MCP tools and an interactive web workbench under Apache-2.0. Right: the headline Exact PDF provenance and OCR gate cut human review by 57%; EvidPort ties every AI quote to its source PDF page region. Two problems and their fixes: the abstract-only gap is answered with full text that carries a receipt, and PDF miscopy risk with a hybrid hazard and OCR gate. Key figures: a raw web-tool agent reached only the abstract for 6 of 10 papers (60%); EvidPort has 0% silent abstract fallback by design; position-quoted gating held back 57% fewer sentences for a person than blanket OCR (27.7% to 11.9%); all 48 of 48 known or seeded defects were held.</desc>
   <defs>
-    <clipPath id="eh-clip"><rect x="1" y="1" width="1198" height="378" rx="12"/></clipPath>
+    <clipPath id="eh-clip"><rect x="1" y="1" width="958" height="468" rx="12"/></clipPath>
     <linearGradient id="eh-rail" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#03522D"/>
       <stop offset="1" stop-color="#0E3E1B"/>
@@ -10,77 +10,97 @@
   </defs>
 
   <!-- Frame and left rail -->
-  <rect x="1" y="1" width="1198" height="378" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="1" y="1" width="958" height="468" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
   <g clip-path="url(#eh-clip)">
-    <rect x="0" y="0" width="300" height="380" fill="url(#eh-rail)"/>
+    <rect x="0" y="0" width="255" height="470" fill="url(#eh-rail)"/>
   </g>
-  <rect x="1" y="1" width="1198" height="378" rx="12" fill="none" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="1" y="1" width="958" height="468" rx="12" fill="none" stroke="#E2E8F0" stroke-width="1.5"/>
 
   <!-- Rail: name, positioning, hairline-separated interfaces -->
-  <rect x="36" y="40" width="32" height="3" rx="1.5" fill="#29BA74"/>
-  <text x="36" y="86" font-size="34" font-weight="700" letter-spacing="-0.3" fill="#FFFFFF">EvidPort</text>
-  <text x="36" y="112" font-size="13" fill="#A8F0B8">Paper Provenance + OCR Gate</text>
-  <text x="36" y="130" font-size="13" fill="#A8F0B8">+ Live Workbench</text>
-  <line x1="36" y1="150.5" x2="264" y2="150.5" stroke="#29BA74" stroke-width="1"/>
-  <text x="36" y="175" font-size="14" fill="#FFFFFF">Python API</text>
-  <line x1="36" y1="188.5" x2="264" y2="188.5" stroke="#197A56" stroke-width="1"/>
-  <text x="36" y="213" font-size="14" fill="#FFFFFF">CLI (search / show / check)</text>
-  <line x1="36" y1="226.5" x2="264" y2="226.5" stroke="#197A56" stroke-width="1"/>
-  <text x="36" y="251" font-size="14" fill="#FFFFFF"><tspan font-weight="700">13</tspan> Local MCP Tools</text>
-  <line x1="36" y1="264.5" x2="264" y2="264.5" stroke="#197A56" stroke-width="1"/>
-  <text x="36" y="289" font-size="14" fill="#FFFFFF">Interactive Web Workbench</text>
-  <line x1="36" y1="302.5" x2="264" y2="302.5" stroke="#197A56" stroke-width="1"/>
-  <text x="36" y="327" font-size="14" fill="#A8F0B8">Apache-2.0</text>
-  <line x1="36" y1="340.5" x2="264" y2="340.5" stroke="#197A56" stroke-width="1"/>
+  <rect x="25" y="34" width="32" height="3" rx="1.5" fill="#29BA74"/>
+  <text x="25" y="80" font-size="30" font-weight="700" letter-spacing="-0.3" fill="#FFFFFF">EvidPort</text>
+  <text x="25" y="108" font-size="15" fill="#A8F0B8">Paper Provenance</text>
+  <text x="25" y="128" font-size="15" fill="#A8F0B8">+ OCR Gate</text>
+  <text x="25" y="148" font-size="15" fill="#A8F0B8">+ Live Workbench</text>
+  <line x1="25" y1="168.5" x2="230" y2="168.5" stroke="#29BA74" stroke-width="1"/>
+  <text x="25" y="199" font-size="15" fill="#FFFFFF">Python API</text>
+  <line x1="25" y1="218.5" x2="230" y2="218.5" stroke="#197A56" stroke-width="1"/>
+  <text x="25" y="249" font-size="15" fill="#FFFFFF">CLI (search / show / check)</text>
+  <line x1="25" y1="268.5" x2="230" y2="268.5" stroke="#197A56" stroke-width="1"/>
+  <text x="25" y="299" font-size="15" fill="#FFFFFF"><tspan font-weight="700">13</tspan> Local MCP Tools</text>
+  <line x1="25" y1="318.5" x2="230" y2="318.5" stroke="#197A56" stroke-width="1"/>
+  <text x="25" y="349" font-size="15" fill="#FFFFFF">Interactive Web Workbench</text>
+  <line x1="25" y1="368.5" x2="230" y2="368.5" stroke="#197A56" stroke-width="1"/>
+  <text x="25" y="399" font-size="15" fill="#A8F0B8">Apache-2.0</text>
+  <line x1="25" y1="418.5" x2="230" y2="418.5" stroke="#197A56" stroke-width="1"/>
 
   <!-- Editorial canvas: kicker, headline (what it does and the result), subtitle -->
-  <text x="336" y="46" font-size="12" letter-spacing="0.3" fill="#7A8086">EvidPort / Literature Provenance</text>
-  <text x="336" y="78" font-size="24" font-weight="700" fill="#03522D">Exact PDF provenance &amp; OCR gate cut human review by 57%.</text>
-  <text x="336" y="102" font-size="14" fill="#575757">Ties every AI quote to its source PDF page region—0% abstract fallback, 100% defect catch.</text>
-  <line x1="336" y1="118.5" x2="1164" y2="118.5" stroke="#03522D" stroke-width="1"/>
+  <text x="285" y="32" font-size="13.5" fill="#575757">EvidPort / Literature Provenance</text>
+  <text x="285" y="67" font-size="27" font-weight="700" fill="#03522D">Exact PDF provenance &amp; OCR gate</text>
+  <text x="285" y="98" font-size="27" font-weight="700" fill="#03522D">cut human review by 57%.</text>
+  <text x="285" y="125" font-size="16" fill="#575757">Ties every AI quote to its source PDF page region—</text>
+  <text x="285" y="146" font-size="16" fill="#575757">0% abstract fallback, 100% defect catch.</text>
+  <line x1="285" y1="162.5" x2="930" y2="162.5" stroke="#03522D" stroke-width="1"/>
 
   <!-- Problem to fix, two rows -->
-  <text x="336" y="137" font-size="11" font-weight="700" letter-spacing="1.2" fill="#7A8086">PROBLEM</text>
-  <text x="764" y="137" font-size="11" font-weight="700" letter-spacing="1.2" fill="#7A8086">EVIDPORT FIX</text>
-  <line x1="336" y1="146.5" x2="1164" y2="146.5" stroke="#D9D9D9" stroke-width="1"/>
-  <circle cx="350" cy="170.5" r="14" fill="#03522D"/>
-  <text x="350" y="175.05" font-size="13" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text>
-  <text x="376" y="166" font-size="15" font-weight="700" fill="#212427">Abstract-only gap</text>
-  <text x="376" y="184" font-size="13" fill="#575757">Agent web tools often reach only the abstract</text>
-  <line x1="700" y1="170.5" x2="738" y2="170.5" stroke="#212427" stroke-width="1.5" stroke-linecap="round"/>
-  <polyline points="731.5,166.47 738,170.5 731.5,174.53" fill="none" stroke="#212427" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="miter"/>
-  <circle cx="778" cy="170.5" r="14" fill="#29BA74"/>
-  <text x="778" y="175.05" font-size="13" font-weight="700" text-anchor="middle" fill="#0E3E1B">1</text>
-  <text x="804" y="166" font-size="15" font-weight="700" fill="#03522D">Full text with receipt</text>
-  <text x="804" y="184" font-size="13" fill="#575757">Hashed original PDF, or a visible download task</text>
-  <line x1="336" y1="194.5" x2="1164" y2="194.5" stroke="#E2E8F0" stroke-width="1"/>
-  <circle cx="350" cy="218.5" r="14" fill="#03522D"/>
-  <text x="350" y="223.05" font-size="13" font-weight="700" text-anchor="middle" fill="#FFFFFF">2</text>
-  <text x="376" y="214" font-size="15" font-weight="700" fill="#212427">PDF miscopy risk</text>
-  <text x="376" y="232" font-size="13" fill="#575757">Text layers can store 500 µl as 500 ml</text>
-  <line x1="700" y1="218.5" x2="738" y2="218.5" stroke="#212427" stroke-width="1.5" stroke-linecap="round"/>
-  <polyline points="731.5,214.47 738,218.5 731.5,222.53" fill="none" stroke="#212427" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="miter"/>
-  <circle cx="778" cy="218.5" r="14" fill="#29BA74"/>
-  <text x="778" y="223.05" font-size="13" font-weight="700" text-anchor="middle" fill="#0E3E1B">2</text>
-  <text x="804" y="214" font-size="15" font-weight="700" fill="#03522D">Hybrid hazard + OCR gate</text>
-  <text x="804" y="232" font-size="13" fill="#575757">Flagged sentences go to OCR or a person</text>
+  <text x="285" y="181" font-size="13" font-weight="700" letter-spacing="1.2" fill="#575757">PROBLEM</text>
+  <text x="628" y="181" font-size="13" font-weight="700" letter-spacing="1.2" fill="#575757">EVIDPORT FIX</text>
+  <line x1="285" y1="190.5" x2="930" y2="190.5" stroke="#E2E8F0" stroke-width="1"/>
+
+  <circle cx="303" cy="222.5" r="18" fill="#03522D"/>
+  <text x="303" y="228.5" font-size="17" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text>
+  <text x="331" y="209" font-size="15.5" font-weight="700" fill="#212427">Abstract-only gap</text>
+  <text x="331" y="227" font-size="13.5" fill="#575757">Agent web tools often reach</text>
+  <text x="331" y="244" font-size="13.5" fill="#575757">only the abstract</text>
+  <line x1="566" y1="222.5" x2="604" y2="222.5" stroke="#212427" stroke-width="1.5" stroke-linecap="round"/>
+  <polyline points="597.5,218.47 604,222.5 597.5,226.53" fill="none" stroke="#212427" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="miter"/>
+  <circle cx="646" cy="222.5" r="18" fill="#29BA74"/>
+  <text x="646" y="228.5" font-size="17" font-weight="700" text-anchor="middle" fill="#03522D">1</text>
+  <text x="674" y="209" font-size="15.5" font-weight="700" fill="#03522D">Full text with receipt</text>
+  <text x="674" y="227" font-size="13.5" fill="#575757">Hashed original PDF, or a</text>
+  <text x="674" y="244" font-size="13.5" fill="#575757">visible download task</text>
+  <line x1="285" y1="254.5" x2="930" y2="254.5" stroke="#E2E8F0" stroke-width="1"/>
+
+  <circle cx="303" cy="286.5" r="18" fill="#03522D"/>
+  <text x="303" y="292.5" font-size="17" font-weight="700" text-anchor="middle" fill="#FFFFFF">2</text>
+  <text x="331" y="273" font-size="15.5" font-weight="700" fill="#212427">PDF miscopy risk</text>
+  <text x="331" y="291" font-size="13.5" fill="#575757">Text layers can store</text>
+  <text x="331" y="308" font-size="13.5" fill="#575757">500 µl as 500 ml</text>
+  <line x1="566" y1="286.5" x2="604" y2="286.5" stroke="#212427" stroke-width="1.5" stroke-linecap="round"/>
+  <polyline points="597.5,282.47 604,286.5 597.5,290.53" fill="none" stroke="#212427" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="miter"/>
+  <circle cx="646" cy="286.5" r="18" fill="#29BA74"/>
+  <text x="646" y="292.5" font-size="17" font-weight="700" text-anchor="middle" fill="#03522D">2</text>
+  <text x="674" y="273" font-size="15.5" font-weight="700" fill="#03522D">Hybrid hazard + OCR gate</text>
+  <text x="674" y="291" font-size="13.5" fill="#575757">Flagged sentences go to</text>
+  <text x="674" y="308" font-size="13.5" fill="#575757">OCR or a person</text>
 
   <!-- KPI strip: the hero metric sits in the soft-mint spotlight -->
-  <line x1="336" y1="252.5" x2="1164" y2="252.5" stroke="#03522D" stroke-width="1"/>
-  <rect x="532" y="262" width="204" height="88" rx="8" fill="#D7FDEA"/>
-  <text x="336" y="301" font-size="38" font-weight="700" letter-spacing="-0.5" fill="#212427">60%</text>
-  <text x="336" y="323" font-size="13" fill="#212427">abstract-only failure</text>
-  <text x="336" y="339" font-size="12" fill="#575757">raw agent tools, 6/10 papers</text>
-  <text x="548" y="301" font-size="38" font-weight="700" letter-spacing="-0.5" fill="#03522D">0%</text>
-  <text x="548" y="323" font-size="13" fill="#212427">silent abstract fallback</text>
-  <text x="548" y="339" font-size="12" fill="#575757">by design, test-enforced</text>
+  <line x1="285" y1="318.5" x2="930" y2="318.5" stroke="#03522D" stroke-width="1"/>
+  <rect x="436" y="328" width="162" height="123" rx="8" fill="#D7FDEA"/>
+
+  <text x="285" y="366" font-size="38" font-weight="700" letter-spacing="-0.5" fill="#212427">60%</text>
+  <text x="285" y="387" font-size="15" font-weight="600" fill="#212427">abstract-only</text>
+  <text x="285" y="405" font-size="15" font-weight="600" fill="#212427">failure</text>
+  <text x="285" y="423" font-size="13" fill="#575757">raw agent tools,</text>
+  <text x="285" y="440" font-size="13" fill="#575757">6/10 papers</text>
+
+  <text x="450" y="366" font-size="38" font-weight="700" letter-spacing="-0.5" fill="#03522D">0%</text>
+  <text x="450" y="387" font-size="15" font-weight="600" fill="#212427">silent abstract</text>
+  <text x="450" y="405" font-size="15" font-weight="600" fill="#212427">fallback</text>
+  <text x="450" y="423" font-size="13" fill="#575757">by design,</text>
+  <text x="450" y="440" font-size="13" fill="#575757">test-enforced</text>
 
   <!-- The minus is drawn as a shape so it renders identically in every font -->
-  <rect x="760" y="285.04" width="19" height="4.6" fill="#197A56"/>
-  <text x="785" y="301" font-size="38" font-weight="700" letter-spacing="-0.5" fill="#197A56">57%</text>
-  <text x="760" y="323" font-size="13" fill="#212427">OCR holdback reduction</text>
-  <text x="760" y="339" font-size="12" fill="#575757">vs blanket OCR: 27.7% to 11.9%</text>
-  <text x="972" y="301" font-size="38" font-weight="700" letter-spacing="-0.5" fill="#197A56">100%</text>
-  <text x="972" y="323" font-size="13" fill="#212427">defect sensitivity</text>
-  <text x="972" y="339" font-size="12" fill="#575757">48/48 known or seeded defects</text>
+  <rect x="614" y="350.04" width="19" height="4.6" fill="#197A56"/>
+  <text x="639" y="366" font-size="38" font-weight="700" letter-spacing="-0.5" fill="#197A56">57%</text>
+  <text x="614" y="387" font-size="15" font-weight="600" fill="#212427">OCR holdback</text>
+  <text x="614" y="405" font-size="15" font-weight="600" fill="#212427">reduction</text>
+  <text x="614" y="423" font-size="13" fill="#575757">vs blanket OCR:</text>
+  <text x="614" y="440" font-size="13" fill="#575757">27.7% to 11.9%</text>
+
+  <text x="776" y="366" font-size="38" font-weight="700" letter-spacing="-0.5" fill="#197A56">100%</text>
+  <text x="776" y="387" font-size="15" font-weight="600" fill="#212427">defect</text>
+  <text x="776" y="405" font-size="15" font-weight="600" fill="#212427">sensitivity</text>
+  <text x="776" y="423" font-size="13" fill="#575757">48/48 known or</text>
+  <text x="776" y="440" font-size="13" fill="#575757">seeded defects</text>
 </svg>

@@ -1,5 +1,20 @@
 # EvidPort — project index
 
+## README graphics resized for GitHub's column width — 2026-11-30 (Asia/Tokyo)
+
+Objective: make the two README graphics readable at the width GitHub shows them. A graphic 1200
+units wide is scaled to about 0.7 in the README column, which turned its 12–13 px text into
+roughly 9 px. The change is in the working tree; see Git for whether it has been committed or
+published.
+
+| Field | Scope and evidence |
+|---|---|
+| Change | `docs/assets/hero-banner.svg` is now 960 × 470 and `docs/assets/ocr-hazard-pipeline.svg` 960 × 490, which the README column shows at about 0.9 scale. No text is smaller than 13 px. The wording, the figures and their sources are those of the entry below; only layout and type sizes changed. This replaces the 1200 × 380 size recorded there. |
+| Layout | Banner: the rail is 255 wide, and the headline, the subtitle, the four descriptions and the labels and captions of the four figures each take two lines. Gate graphic: the table takes the full width, and the live-workbench callout moved from a right rail to a band along the bottom. Colours are limited to ten; the two greys used for kickers and hairlines in the earlier files became `#575757` and `#E2E8F0`. |
+| Local verification | Both SVGs rendered to PNG with CairoSVG at 860 px wide and were looked at, including at twice that size. Every text line was measured in three installed font families (Noto Sans, Liberation Sans and DejaVu Sans): no overlap, no text crossing a rule, an arrow or a panel edge, and none within 6 units of the frame. On the 860 px render the ink of each text element was compared with every other text element and with every rule, arrow and bar, and no contact was found. Both checks reported the fault on deliberately broken copies. The public-tree check and its 19 test cases passed. |
+| Limits | The graphics were not viewed in a browser or on GitHub, and Segoe UI and the Apple system font were not available for measurement. These checks are not human review. The rest of the library tests were not run again: no file under `src/`, `tests/` or `workbench/` changed. |
+| Next | Owner review of the two graphics on GitHub, then commit. |
+
 ## README redesign, limitations page and README graphics — 2026-11-30 (Asia/Tokyo)
 
 Objective: make the README readable in under half a minute without dropping a caveat. Work is on
