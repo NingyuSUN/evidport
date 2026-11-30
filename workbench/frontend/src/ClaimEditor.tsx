@@ -11,8 +11,10 @@ export default function ClaimEditor({ preset, apply, cancel }: {
   const [quote, setQuote] = useState(preset.quote)
   function submit(e: FormEvent) {
     e.preventDefault()
+    const quoteUnchanged = quote === preset.quote
     apply({ ...preset, id: 'custom-' + crypto.randomUUID(), label: 'Edited claim and quote',
-      first_sentence: null, last_sentence: null, quote,
+      first_sentence: quoteUnchanged ? preset.first_sentence : null,
+      last_sentence: quoteUnchanged ? preset.last_sentence : null, quote,
       claim: { ...preset.claim, subject: subject.trim(), predicate, object: object.trim() } })
   }
   return <form className="claim-editor" onSubmit={submit}>

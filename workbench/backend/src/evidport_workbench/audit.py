@@ -189,7 +189,7 @@ def check_source(
         human_review=checked["review_status"],
         ocr_status=checked["machine_verification"]["status"],
     )
-    return provenance, admission, list(gate.get("codes", flags))
+    return provenance, admission, list(gate.get("codes", flags)) if exact else list(flags)
 
 
 EXPLANATIONS = {
