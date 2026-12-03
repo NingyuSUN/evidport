@@ -81,6 +81,21 @@ def text_defects(text: str) -> list[tuple[int, int, str]]:
                   for match in pattern.finditer(text))
 
 
+def collapsed_text_defects(text: str, collapsed: str | None = None) -> list[tuple[int, int, str]]:
+    """Character-defect ranges in ``' '.join(text.split())``, including whitespace-collapsed controls."""
+    if collapsed is None:
+        collapsed = " ".join(text.split())
+    flagged = text_defects(collapsed)
+    # Whitespace normalization can erase some control characters, including form feeds and unit separators.
+    if _COLLAPSED_CONTROLS.search(text):
+        positions = collapsed_positions(text)
+        for match in _COLLAPSED_CONTROLS.finditer(text):
+            position = positions[match.start()]
+            flagged.append((max(0, position - 1), min(len(collapsed), position + 2), "control_character"))
+        flagged.sort()
+    return flagged
+
+
 def collapsed_positions(text: str) -> list[int]:
     """Index in ``' '.join(text.split())`` of every index of ``text``, plus the end."""
     positions, count, pending, started = [], 0, False, False
@@ -126,16 +141,12 @@ class QuoteHazards(TypedDict):
 
 
 def _scoped_hazard_ranges(block: Mapping[str, object], text: str, collapsed: str) -> list[tuple[int, int, str]]:
-    flagged = text_defects(collapsed) + _typography_defects(block, text, len(collapsed), strict=True)
+    flagged = collapsed_text_defects(text, collapsed) + _typography_defects(
+        block, text, len(collapsed), strict=True
+    )
     flagged.extend((m.start(), m.end(), "line_end_hyphenation")
                    for m in _LINE_HYPHEN.finditer(collapsed))
     flagged.extend((m.start(), m.end(), "line_end_hyphenation") for m in _SOFT_HYPHEN.finditer(collapsed))
-    # Whitespace normalization can erase some control characters, including form feeds.
-    if _COLLAPSED_CONTROLS.search(text):
-        positions = collapsed_positions(text)
-        for match in _COLLAPSED_CONTROLS.finditer(text):
-            position = positions[match.start()]
-            flagged.append((max(0, position - 1), min(len(collapsed), position + 2), "control_character"))
     return flagged
 
 
@@ -165,8 +176,8 @@ def compute_quote_hazards(
         flagged = _scoped_hazard_ranges(block, text, collapsed)
         return {"codes": _overlapping_codes(flagged, start, end),
                 "prefer_sentence_positions": bool(flagged and not text_truncated)}
-    codes = {code for _, _, code in text_defects(collapsed)}
-    if _LINE_HYPHEN.search(collapsed):
+    codes = {code for _, _, code in collapsed_text_defects(text, collapsed)}
+    if _LINE_HYPHEN.search(collapsed) or _SOFT_HYPHEN.search(collapsed):
         codes.add("line_end_hyphenation")
     if isinstance(block, Mapping):
         codes.update(code for field, code in _TYPOGRAPHY if block.get(field))
@@ -280,7 +291,7 @@ def machine_verification(block: dict, quote: str, starts: list[int], matches) ->
         return {"status": "not_run", "blocking": ["independent_reading_not_recorded"], **engine}
     text = block["text"]
     collapsed = " ".join(text.split())
-    flagged = text_defects(collapsed) + _typography_defects(block, text, len(collapsed))
+    flagged = collapsed_text_defects(text, collapsed) + _typography_defects(block, text, len(collapsed))
     length = len(" ".join(quote.split()))
     reasons = None
     for start in starts:

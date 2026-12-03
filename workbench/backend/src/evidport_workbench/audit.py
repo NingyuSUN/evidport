@@ -14,7 +14,7 @@ from bioevidence_validator.draft import build_record
 from bioevidence_validator.engine import Finding, validate_record
 from bioevidence_validator.grounding import finding
 from evidport.quoting import sentence_bounds, sentences
-from evidport.store import Store
+from evidport.store import Store, _match_starts
 from evidport.verification import collapsed_positions, compute_quote_hazards
 
 from .models import (
@@ -92,27 +92,29 @@ class QuoteGrounder:
         return self.check_with_verified_quotes(record)[0]
 
 
+def _raw_span(text: str, lo: int, hi: int) -> tuple[int, int]:
+    positions: list[int] = collapsed_positions(text)
+    start = next(i for i, ch in enumerate(text) if not ch.isspace() and positions[i] == lo)
+    end = next(i for i, ch in enumerate(text) if not ch.isspace() and positions[i] == hi - 1) + 1
+    return start, end
+
+
 def locate(req: AuditRequest, block: Block) -> tuple[int, int] | None:
     text, quote = block.text, req.quote
     if req.first_sentence is not None:
         lo, hi = sentence_bounds(text, req.first_sentence, req.last_sentence)
         # Map collapsed sentence coordinates back to the unmodified source, including line breaks.
-        positions = collapsed_positions(text)
-        start = next(i for i, ch in enumerate(text) if not ch.isspace() and positions[i] == lo)
-        end = next(i for i, ch in enumerate(text) if not ch.isspace() and positions[i] == hi - 1) + 1
-        if text[start:end] != quote:
+        start, end = _raw_span(text, lo, hi)
+        if " ".join(text[start:end].split()) != " ".join(quote.split()):
             raise ValueError("Quote differs from the selected source sentence range")
         return start, end
-    start = text.find(quote)
-    if start < 0:
+    # Store.check matches boundary-valid collapsed whitespace. Derive the raw span from the same occurrence.
+    starts: list[int] = list(_match_starts(text, quote))
+    if len(starts) != 1:
         return None
-    # Store.check matches collapsed whitespace. Bind its decision to the same raw occurrence.
-    collapsed = " ".join(text.split())
-    needle = " ".join(quote.split())
-    first = collapsed.find(needle)
-    if collapsed.find(needle, first + 1) >= 0:
-        return None
-    return start, start + len(quote)
+    lo = starts[0]
+    hi = lo + len(" ".join(quote.split()))
+    return _raw_span(text, lo, hi)
 
 
 def check_source(
@@ -157,9 +159,8 @@ def check_source(
     scoped = None
     if span:
         positions = collapsed_positions(block.text)
-        first = span[0] + len(req.quote) - len(req.quote.lstrip())
-        start = positions[first]
-        end = start + len(" ".join(req.quote.split()))
+        start = positions[span[0]]
+        end = positions[span[1] - 1] + 1
         touched = [(a, b) for a, b in sentences(block.text) if a < end and b > start]
         if touched:
             scoped = (touched[0][0], touched[-1][1])

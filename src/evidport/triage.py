@@ -16,7 +16,7 @@ from typing import Any
 from .memory import _CITATION, _LOCAL_PATH, MAX_NOTE_CHARS, MEMORY_CODES, MemoryLedger
 from .quoting import sentences
 from .store import EvidenceError, Store, _matches
-from .verification import collapsed_positions, lenient, text_defects
+from .verification import collapsed_positions, collapsed_text_defects, lenient
 
 HIGH_DEFECTS = frozenset({
     "independent_reading_differs",
@@ -126,7 +126,7 @@ def scan_store(
             if not collapsed:
                 continue
             spans = sentences(text)
-            char_flags = text_defects(collapsed)
+            char_flags = collapsed_text_defects(text, collapsed)
             typo_flags, _ = _typography_flags(text, block)
             reading = block.get("independent_reading")
             ocr_text = reading.get("text") if isinstance(reading, dict) else None

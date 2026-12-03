@@ -544,6 +544,29 @@ def test_scan_cli_pinpoints_ocr_disagreements_and_defective_sentences(env, capsy
     capsys.readouterr()
     assert dir_hashes(env["store_dir"]) == before_store
 
+    conv_ctrl = env["store"].add_conversion(
+        env["source"]["source_id"],
+        parser="synthetic_collapsed_ctrl_fixture",
+        parser_version="1.0",
+        blocks=[
+            {
+                "id": "b_ctrl",
+                "kind": "paragraph",
+                "text": "Clean baseline sentence. The mean change was \x1f33.33% in treated patients.",
+                "locator": {"page": 1, "bbox": [30, 30, 500, 120]},
+                "superscripts": [],
+                "symbol_font_spans": [],
+            }
+        ],
+    )
+    rc_ctrl = cli.main(["--db", str(env["store_dir"]), "scan", "--conversion", conv_ctrl["conversion_id"]])
+    assert rc_ctrl == 2
+    ctrl_report = json.loads(capsys.readouterr().out)
+    assert ctrl_report["summary"]["high_severity_sentences"] == 1
+    assert [(r["sentence"], r["codes"]) for r in ctrl_report["flagged_sentences"]] == [
+        (2, ["control_character"])
+    ]
+
 
 def test_import_validator_cli_from_validate_report_and_raw_receipt(env, capsys):
     cv_id = env["conversion"]["conversion_id"]

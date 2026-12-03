@@ -308,3 +308,30 @@ def test_project_conversion_and_mcp_wire_use_configured_policy(tmp_path, monkeyp
     config_path.write_text(json.dumps(config), encoding="utf-8")
     asyncio.run(check_position("sentence_position"))
     assert sync("independent_reading") != hybrid
+
+
+@pytest.mark.parametrize("ctrl", ["\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x1f", "\x85"])
+def test_whitespace_collapsed_controls_and_inline_soft_hyphens_hold_across_all_paths(tmp_path, ctrl):
+    text = f"The mean change was {ctrl}33.33% in treated patients."
+    clean_reading = "The mean change was 33.33% in treated patients."
+    store, citation = stored(tmp_path, text, clean_reading)
+    blk = store.get(citation)["block"]
+
+    # Advisory block-wide compute_quote_hazards (span=None) must match scoped hazards
+    advisory = compute_quote_hazards(blk)
+    assert advisory == {"codes": ["control_character"], "prefer_sentence_positions": True}
+
+    # Inline soft hyphen without trailing space must also surface in advisory span=None mode
+    soft_blk = block("The study observed co\u00adoperation between sub-units.")
+    assert compute_quote_hazards(soft_blk) == {
+        "codes": ["line_end_hyphenation"],
+        "prefer_sentence_positions": True,
+    }
+
+    # Both independent_reading and hazard modes must block the quote containing the collapsed control
+    for mode in MACHINE_MODES:
+        checked = store.check(citation, clean_reading, admission=mode)
+        assert checked["quote_matches"] is True
+        assert checked["admitted"] is False
+        diag = checked["machine_verification"] if mode == "independent_reading" else checked["hazard_gate"]
+        assert "control_character" in diag["blocking"]

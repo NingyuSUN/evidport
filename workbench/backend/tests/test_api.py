@@ -149,7 +149,7 @@ def test_unverified_quote_cannot_support_claim(client, change):
     if change == "repeated":
         blocks[1]["text"] += " " + data["quote"]
     if change == "rewrapped":
-        data["quote"] = data["quote"].replace("germline ", "germline\n")
+        blocks[1]["text"] = blocks[1]["text"].replace("germline ", "germ-\nline ")
     if change == "missing":
         data["quote"] = "A quote that does not occur in this source."
     if change == "word_fragment":
@@ -236,12 +236,76 @@ def test_store_match_cannot_verify_a_different_raw_occurrence(client):
     data["quote"] = "RLT1 variant"
     block = data["document"]["pages"][0]["blocks"][1]
     block["text"] = "The ZRLT1 variant differs. The RLT1  variant segregates."
+    target_start = block["text"].index("RLT1  variant")
+    block["superscripts"] = [[target_start, target_start + 4]]
     for b in data["document"]["pages"][0]["blocks"]:
         b.pop("start")
     card = evaluated(client, data)
+    # Must bind to "RLT1  variant" (catching its superscript), never to "ZRLT1 variant"
+    assert card["provenance"]["block_span"] == [target_start, target_start + len("RLT1  variant")]
     assert not card["admission"]["admitted"]
-    assert card["provenance"]["block_span"] is None
-    assert card["semantic"]["reason"] == "quote_not_verified"
+    assert "superscript_position_lost" in card["admission"]["blocking"]
+
+    # Ambiguous boundary-valid matches remain unlocated
+    data2 = payload(client)
+    data2["quote"] = "RLT1 variant"
+    data2["document"]["pages"][0]["blocks"][1]["text"] = (
+        "The RLT1 variant differs. The RLT1  variant segregates."
+    )
+    for b in data2["document"]["pages"][0]["blocks"]:
+        b.pop("start")
+    card2 = evaluated(client, data2)
+    assert not card2["admission"]["admitted"]
+    assert card2["provenance"]["block_span"] is None
+    assert card2["semantic"]["reason"] == "quote_not_verified"
+
+
+def test_locate_boundary_aware_and_collapsed_whitespace_spans(client):
+    # Word-boundary superstring ("RLT10" vs "RLT1")
+    data = payload(client)
+    block = data["document"]["pages"][0]["blocks"][1]
+    block["text"] = "The RLT10 allele was neutral. The RLT1 allele was associated with retinal thinning."
+    data["quote"] = "The RLT1 allele was associated with retinal thinning."
+    for b in data["document"]["pages"][0]["blocks"]:
+        b.pop("start")
+    card = evaluated(client, data)
+    assert card["provenance"]["exact"] is True
+    assert card["admission"]["admitted"] is True
+    assert block["text"][slice(*card["provenance"]["block_span"])] == data["quote"]
+
+    # Single-token word/numeric boundaries ("RLT1" next to "RLT10", "5" next to "15")
+    short = payload(client, enable_semantic_support=False)
+    short["document"]["pages"][0]["blocks"][1]["text"] = (
+        "The RLT10 allele was neutral. The RLT1 allele was associated with retinal thinning."
+    )
+    short["quote"] = "RLT1"
+    for b in short["document"]["pages"][0]["blocks"]:
+        b.pop("start")
+    short_card = evaluated(client, short)
+    assert short_card["provenance"]["exact"] is True
+    assert short_card["admission"]["admitted"] is True
+    assert short["document"]["pages"][0]["blocks"][1]["text"][slice(*short_card["provenance"]["block_span"])] == "RLT1"
+
+    num = payload(client, enable_semantic_support=False)
+    num["document"]["pages"][0]["blocks"][1]["text"] = "Patient 15 was stable. Patient 5 improved."
+    num["quote"] = "5"
+    for b in num["document"]["pages"][0]["blocks"]:
+        b.pop("start")
+    num_card = evaluated(client, num)
+    assert num_card["provenance"]["exact"] is True
+    assert num_card["admission"]["admitted"] is True
+    assert num["document"]["pages"][0]["blocks"][1]["text"][slice(*num_card["provenance"]["block_span"])] == "5"
+
+    # Multi-line wrapped source matched by single-spaced quote
+    wrapped = payload(client)
+    wrapped_text = wrapped["quote"].replace("germline ", "germline\n")
+    wrapped["document"]["pages"][0]["blocks"][1]["text"] = wrapped_text
+    for b in wrapped["document"]["pages"][0]["blocks"]:
+        b.pop("start")
+    wrapped_card = evaluated(client, wrapped)
+    assert wrapped_card["provenance"]["exact"] is True
+    assert wrapped_card["admission"]["admitted"] is True
+    assert wrapped_card["provenance"]["block_span"] == [0, len(wrapped_text)]
 
 
 def test_evidence_scope_independent_of_claim(client):
